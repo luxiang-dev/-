@@ -1,28 +1,8 @@
-.feedback-error { display: flex; align-items: center; gap: 20rpx; padding: 24rpx; margin: 16rpx 0; border: 1rpx solid #edd0c9; border-radius: 16rpx; background: #fff5f1; }
-.feedback-copy { flex: 1; min-width: 0; }
-.feedback-title { color: #932f20; font-size: 25rpx; font-weight: 600; }
-.feedback-description { color: #93685e; font-size: 22rpx; line-height: 1.6; margin-top: 6rpx; word-break: break-word; }
-.feedback-retry { flex-shrink: 0; margin: 0; padding: 0 22rpx; background: #ffffff; border-radius: 10rpx; font-size: 24rpx; line-height: 70rpx; color: #932f20; }
-.feedback-retry::after { border: 1rpx solid #edd0c9; border-radius: 10rpx; }
-.feedback-loading {
-  /* 同步提示脱离文档流，显示和隐藏时不挤动页面内容。 */
-  position: fixed;
-  left: 50%;
-  bottom: calc(166rpx + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 9;
-  display: flex;
-  gap: 12rpx;
-  align-items: center;
-  padding: 14rpx 24rpx;
-  border: 1rpx solid #e4e5dc;
-  border-radius: 999rpx;
-  background: #ffffff;
-  box-shadow: 0 6rpx 20rpx rgba(32, 37, 31, 0.08);
-  color: #74776f;
-  font-size: 22rpx;
-  line-height: 1.5;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.feedback-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #c7452d; }
+.feedback-error{display:flex;align-items:center;gap:20rpx;padding:22rpx 24rpx;margin:18rpx 0;border:1rpx solid #f0d3c8;border-radius:20rpx;background:#fdf3ef}
+.feedback-copy{flex:1;min-width:0}
+.feedback-title{color:#a63420;font-size:25rpx;font-weight:700}
+.feedback-description{color:#8a5e54;font-size:22rpx;line-height:1.6;margin-top:6rpx;word-break:break-word}
+.feedback-retry{flex-shrink:0;margin:0;padding:0 24rpx;background:#fff;border:1rpx solid #ebd0c6;border-radius:999rpx;font-size:23rpx;font-weight:600;line-height:64rpx;color:#a63420}
+.feedback-retry::after{border:none}
+.feedback-loading{position:fixed;left:50%;bottom:calc(170rpx + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:flex;gap:12rpx;align-items:center;padding:14rpx 26rpx;border:1rpx solid rgba(32,37,31,.08);border-radius:999rpx;background:rgba(255,255,255,.96);box-shadow:0 10rpx 28rpx rgba(32,37,31,.1);color:#5a6156;font-size:22rpx;font-weight:600;line-height:1.5;white-space:nowrap;pointer-events:none}
+.feedback-dot{width:12rpx;height:12rpx;border-radius:50%;background:#c7452d;box-shadow:0 0 0 6rpx rgba(199,69,45,.16)}

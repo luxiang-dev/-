@@ -212,11 +212,11 @@ test('专属预约写入前保存请求失败时不调用后台，已确认业�
   const second = privatePage({ createPrivateBooking: async () => { writes++; throw Object.assign(new Error('冲突'), { code: 'CREATE_PRIVATE_BOOKING_ERROR' }) } }); await second.page.onBookPrivate()
   assert.equal(writes, 1); assert.equal(second.page.data.privatePending, null); assert.equal(second.page.data.privateSubmitting, false)
 })
-test('创建无限次套餐无需次数，仍校验价格与有效期', async () => {
+test('创建无限次套餐无需次数和有效期，仍校验价格', async () => {
   const writes = [], f = harness('pages/admin/packages/index.js', { createPackage: async p => writes.push(p) })
-  f.page.data.hasPermission = true; f.page.data.createForm = { name: '30天畅练', type: 'group', usageMode: 'unlimited', lessons: '', price: '100', validDays: '30', status: 1 }; f.page.syncPageData = async () => {}
+  f.page.data.hasPermission = true; f.page.data.createForm = { name: '30天畅练', type: 'group', usageMode: 'unlimited', lessons: '', price: '100', status: 1 }; f.page.syncPageData = async () => {}
   await f.page.onSubmitCreatePackage(); assert.equal(writes[0].usageMode, 'unlimited'); assert.equal(writes[0].lessons, 0)
-  f.page.data.createForm = { name: '错误期限', type: 'private', usageMode: 'unlimited', price: '100', validDays: '0', status: 1 }; await f.page.onSubmitCreatePackage(); assert.equal(writes.length, 1)
+  f.page.data.createForm = { name: '错误金额', type: 'private', usageMode: 'unlimited', price: '', status: 1 }; await f.page.onSubmitCreatePackage(); assert.equal(writes.length, 1)
 })
 
 test('外语确认弹窗保留录入姓名和课程名，门店选择列表保持原文', () => {
@@ -542,7 +542,9 @@ test('人员改权保护当前管理员，取消确认保留权限与编辑面�
   const target = { id: 'target', name: '教练', phone: '13812345678', role: 2, roleLabel: '教练', status: 1 }
   Object.assign(page.data.pageData, { currentUserId: 'self', users: [current, target] })
   page.onChangeRole({ currentTarget: { dataset: { userId: 'self' } } })
-  assert.equal(page.data.roleEditorUser, null)
+  page.onChooseRole({ currentTarget: { dataset: { role: 'admin' } } })
+  assert.equal(page.data.nextHasAdmin, true)
+  page.onCloseRoleEditor()
   page.onChangeRole({ currentTarget: { dataset: { userId: 'target' } } })
   page.onChooseRole({ currentTarget: { dataset: { value: 3 } } })
   wx.showModal = (options) => { calls.modals.push(options); options.success({ confirm: false }) }
@@ -597,7 +599,7 @@ test('套餐上下架确认期间阻止重复提交，失败保留状态，成�
   assert.equal(success.page.data.visiblePackages[0].validDays, 90)
 })
 
-test('套餐创建配置有效期，拒绝空金额和非法天数，提交期间冻结草稿', async () => {
+test('套餐创建无需配置有效期，拒绝空金额，提交期间冻结草稿', async () => {
   let payload
   let resolveWrite
   let startWrite
@@ -606,22 +608,17 @@ test('套餐创建配置有效期，拒绝空金额和非法天数，提交期�
   page.onOpenCreatePopup()
   assert.equal(page.data.createForm.status, 0)
   page.onCreateTypeChange({ currentTarget: { dataset: { value: 'group' } } })
-  assert.equal(page.data.createForm.validDays, '180')
-  Object.assign(page.data.createForm, { name: '团课卡', lessons: '10', price: '', validDays: '90' })
+  Object.assign(page.data.createForm, { name: '团课卡', lessons: '10', price: '' })
   await page.onSubmitCreatePackage()
   assert.equal(payload, undefined)
   page.data.createForm.price = '100.00'
-  page.data.createForm.validDays = '0'
-  await page.onSubmitCreatePackage()
-  assert.equal(payload, undefined)
-  page.data.createForm.validDays = '90'
   const request = page.onSubmitCreatePackage()
   await started
   page.onCreateFieldInput({ currentTarget: { dataset: { field: 'name' } }, detail: { value: '另一个套餐' } })
   page.onCloseCreatePopup()
   assert.equal(page.data.createForm.name, '团课卡')
   assert.equal(page.data.showCreatePopup, true)
-  assert.equal(payload.validDays, 90)
+  assert.equal(payload.validDays, undefined)
   assert.equal(payload.status, 0)
   resolveWrite({})
   await request

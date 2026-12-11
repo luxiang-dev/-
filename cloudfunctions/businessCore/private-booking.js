@@ -1,5 +1,6 @@
 const crypto = require('crypto')
 const { businessDate, parseBusinessTime } = require('./request-policy')
+const { isCoach } = require('./roles')
 const { chargeFor } = require('./entitlements')
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
 function intervalFor(date, start, end) {
@@ -26,7 +27,7 @@ module.exports = function createPrivateBooking({ db, collections: C, getDocById,
         await lockReservationTimeline(tx)
         const store = await doc(C.STORE, p.storeId, tx), coach = await doc(C.USER, p.coachId, tx), client = await doc(C.USER, event.operator._id, tx)
         if (!store || store.is_deleted || Number(store.status) !== 1) throw new Error('门店已暂停营业，请选择其他门店')
-        if (!coach || coach.is_deleted || Number(coach.status) !== 1 || ![2, 3].includes(Number(coach.role))) throw new Error('教练已停用或身份已变化，请重新选择')
+        if (!coach || coach.is_deleted || Number(coach.status) !== 1 || !isCoach(coach)) throw new Error('教练已停用或身份已变化，请重新选择')
         if (!client || client.is_deleted || Number(client.status) !== 1) throw new Error('账号已停用，请联系场馆管理员')
         if (p.date < businessDate() || p.date > businessDate(Date.now() + 6 * 86400000)) throw new Error('专属预约仅支持未来七天，请重新选择日期')
         const schedules = await list(C.CLASS_SCHEDULE, { is_deleted: false })

@@ -1,167 +1,119 @@
 <wxs module="i18n" src="../../utils/i18n.wxs" />
 <media-privacy id="mediaPrivacy" language="{{language}}"></media-privacy>
 <view class="page-shell locale-page locale-{{language}} profile-page">
-  <page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
-
-  <view wx:if="{{!runtime.isAuthenticated}}" class="card login-guide-card">
-    <view class="section-title">{{i18n.f('登录后解锁全部功能', [], language)}}</view>
-    <view class="card-desc" style="margin-bottom:16px;">{{i18n.f('使用手机号快捷登录，查看权益余额、预约记录和身份核验码。', [], language)}}</view>
-    <button class="primary-button" bindtap="goLogin">{{i18n.f('手机号快捷登录', [], language)}}</button>
-  </view>
-
-  <view wx:if="{{runtime.isAuthenticated}}" class="card profile-hero">
-    <image class="profile-hero-photo" src="/images/backgrounds/gym-header.jpg" mode="aspectFill" aria-hidden="true"></image>
-    <view class="profile-hero-shade"></view>
-    <view class="profile-avatar-block"><image wx:if="{{runtime.userProfile.avatarUrl}}" class="avatar-square" src="{{runtime.userProfile.avatarUrl}}" mode="aspectFill"></image><view wx:else class="avatar-square">{{avatarText}}</view><button class="avatar-upload-button" bindtap="onUploadAvatar" loading="{{avatarUploading}}" disabled="{{avatarUploading || loggingOut || nicknameSubmitting}}">{{i18n.f('上传头像', [], language)}}</button></view>
-    <view class="profile-hero-main">
-      <view class="profile-name-row">
-        <view class="profile-name">{{runtime.userProfile.nickname}}</view>
-        <button class="profile-edit-button" bindtap="openNicknameEditor">{{i18n.f('编辑', [], language)}}</button>
-        <view class="mini-role-tag">{{i18n.t(runtime.roleLabel, language)}}</view>
-      </view>
-      <view class="profile-facts">
-        <view class="profile-fact-row">
-          <view class="profile-fact-label">{{i18n.f('手机号', [], language)}}</view>
-          <view class="profile-fact-value">{{maskedPhone}}</view>
-        </view>
-        <view class="profile-fact-row">
-          <view class="profile-fact-label">{{i18n.f('当前门店', [], language)}}</view>
-          <view class="profile-fact-value">{{runtime.currentStore.name}}</view>
-        </view>
-      </view>
-      <view wx:if="{{runtime.role === 'coach'}}" class="profile-level">{{i18n.t(runtime.userProfile.levelText, language)}}</view>
-    </view>
-  </view>
-
-  <view wx:if="{{showNicknameEditor}}" class="nickname-mask">
-    <view class="nickname-panel">
-      <view class="nickname-title">{{i18n.f('更改用户名', [], language)}}</view>
-      <input
-        class="nickname-input"
-        value="{{nicknameDraft}}"
-        maxlength="20"
-        placeholder="{{i18n.f('请输入新的用户名', [], language)}}"
-        focus="{{showNicknameEditor}}"
-        confirm-type="done"
-        bindinput="onNicknameInput"
-        bindconfirm="submitNicknameChange"
-      />
-      <view wx:if="{{nicknameError}}" class="nickname-error">{{i18n.t(nicknameError, language)}}</view>
-      <view class="nickname-actions">
-        <button class="nickname-cancel" bindtap="closeNicknameEditor" disabled="{{nicknameSubmitting}}">{{i18n.f('取消', [], language)}}</button>
-        <button
-          class="nickname-confirm"
-          bindtap="submitNicknameChange"
-          loading="{{nicknameSubmitting}}"
-          disabled="{{nicknameSubmitting}}"
-        >
-          {{i18n.t(nicknameSubmitting ? '保存中...' : '保存', language)}}
-        </button>
-      </view>
-    </view>
-  </view>
-
-  <block wx:if="{{runtime.isAuthenticated}}">
-  <view class="card">
-    <view class="section-heading">{{i18n.f('我的训练权益', [], language)}}</view>
-    <view class="metric-grid">
-      <view class="metric-item">
-        <view class="metric-label">{{i18n.f('专属训练', [], language)}}</view>
-        <view class="metric-value">{{pageData.assets.privateUnlimited ? i18n.t('无限', language) : pageData.assets.privateCount}}<text wx:if="{{!pageData.assets.privateUnlimited}}" class="metric-unit">{{i18n.f('次', [], language)}}</text></view>
-        <view wx:if="{{pageData.assets.privateUnlimited}}" class="metric-note">{{i18n.f('次数余额 {0} 次', [pageData.assets.privateCount], language)}}</view>
-        <view class="metric-expiry {{(pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? '' : 'metric-expiry-none'}}">
-          {{i18n.t((pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? (pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) + ' 到期' : '无到期限制', language)}}
-        </view>
-      </view>
-      <view class="metric-item">
-        <view class="metric-label">{{i18n.f('团体训练', [], language)}}</view>
-        <view class="metric-value">{{pageData.assets.groupUnlimited ? i18n.t('无限', language) : pageData.assets.groupCount}}<text wx:if="{{!pageData.assets.groupUnlimited}}" class="metric-unit">{{i18n.f('次', [], language)}}</text></view>
-        <view wx:if="{{pageData.assets.groupUnlimited}}" class="metric-note">{{i18n.f('次数余额 {0} 次', [pageData.assets.groupCount], language)}}</view>
-        <view class="metric-expiry {{(pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) ? '' : 'metric-expiry-none'}}">
-          {{i18n.t((pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) ? (pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) + ' 到期' : '无到期限制', language)}}
-        </view>
-      </view>
-    </view>
-    <view class="card-desc">{{i18n.f('权益有效期以到期日期为准，预约开课前 2 小时可取消。', [], language)}}</view>
-  </view>
-
-  <view class="card" id="bookings-section">
-    <view class="headline-row">
-      <view class="section-heading">{{i18n.f('我的预约', [], language)}}</view>
-      <navigator class="inline-link booking-all-link" url="/pages/bookings/index">{{i18n.f('全部预约 ›', [], language)}}</navigator>
-    </view>
-    <view wx:if="{{!pageBusy && !pageError && !pageData.myBookings.length}}" class="empty-state"><view class="empty-state-title">{{i18n.f('你的训练计划，从下一次开始', [], language)}}</view><view class="empty-state-desc">{{i18n.f('选一个合适的场次，让坚持发生。', [], language)}}</view><navigator class="inline-link" url="/pages/booking/index">{{i18n.f('去预约训练 →', [], language)}}</navigator></view>
-    <view wx:for="{{pageData.myBookings}}" wx:key="id" class="booking-item">
-      <view class="booking-date-block">
-        <view class="booking-date-day">{{item.dateDay}}</view>
-        <view class="booking-date-month">{{i18n.t(item.dateText, language)}}</view>
-      </view>
-      <view class="booking-main-block">
-        <view class="headline-row">
-          <view class="booking-title-text">{{item.title}}</view>
-          <view class="status-chip {{item.status === '待到店' ? 'active' : ''}}">{{i18n.t(item.status, language)}}</view>
-        </view>
-        <view class="card-desc">{{item.timeRange}}</view>
-        <view wx:if="{{item.changeReason}}" class="card-desc">{{i18n.f('排课调整：{0}', [item.changeReason], language)}}</view>
-        <view wx:if="{{item.cancelReason}}" class="card-desc">{{i18n.f('取消原因：{0}', [item.cancelReason], language)}}</view>
-        <view wx:if="{{item.sourceLabel}}" class="page-caption">{{i18n.t(item.sourceLabel, language)}}</view><view wx:if="{{item.status === '待到店' && !item.canCancel}}" class="page-caption">{{i18n.t(item.cancelHint, language)}}</view>
-        <button wx:if="{{item.canCancel}}" class="secondary-button booking-cancel-btn" loading="{{cancellingBookingId === item.id}}" disabled="{{loggingOut || cancellingBookingId || pageBusy || pageError}}" data-booking-id="{{item.id}}" bindtap="onCancelBooking">{{i18n.f('取消预约', [], language)}}</button>
-      </view>
-    </view>
-  </view>
-
-  <view class="card" id="identity-section"><view class="collapsible-header" bindtap="onToggleIdentity"><view><view class="section-heading">{{i18n.f('到店身份码', [], language)}}</view><view class="page-caption">{{i18n.f('需要时展开，出示给场馆人员', [], language)}}</view></view><view class="collapse-toggle"><view class="collapse-chevron {{identityExpanded ? 'expanded' : ''}}"></view></view></view><view wx:if="{{identityExpanded}}" class="qr-frame"><view class="qr-inner"><view class="qr-code-box"><image wx:if="{{qrCodeImageSrc}}" class="qr-code-image" src="{{qrCodeImageSrc}}" mode="aspectFit"></image><view wx:elif="{{qrCodeLoading}}" class="qr-placeholder">{{i18n.f('正在准备身份码…', [], language)}}</view><view wx:else class="qr-placeholder">{{i18n.t(qrCodeError || '点击重试生成身份码', language)}}</view></view><button wx:if="{{qrCodeError}}" class="secondary-button" bindtap="onRetryQr">{{i18n.f('重新生成', [], language)}}</button><view class="page-caption">{{i18n.f('仅用于展示身份，到场由工作人员确认。', [], language)}}</view></view></view></view>
-
-  <view class="card invite-card">
-    <view class="menu-item" bindtap="goPoints" hover-class="tap-feedback"><text>{{i18n.f('我的积分', [], language)}}</text><text class="menu-arrow">{{i18n.f('查看余额与明细 ›', [], language)}}</text></view>
-    <view class="menu-item" bindtap="goPointsMall" hover-class="tap-feedback"><text>{{i18n.t('积分商城', language)}}</text><text class="menu-arrow">›</text></view>
-    <view class="menu-item" bindtap="onToggleInvite" hover-class="tap-feedback"><text>{{i18n.f('绑定邀请码', [], language)}}</text><text class="menu-arrow">{{i18n.t(inviteExpanded ? '收起' : '展开', language)}}</text></view>
-    <view wx:if="{{inviteExpanded}}" class="invite-form">
-      <view class="card-desc">{{i18n.f('绑定不赠积分。绑定后，你的消费按返积分比例计入邀请人积分。每人限绑定一次。', [], language)}}</view>
-      <view wx:if="{{inviteLoading}}" class="page-caption">{{i18n.f('正在确认绑定状态…', [], language)}}</view>
-      <view wx:elif="{{inviteBound}}" class="invite-bound">{{i18n.f('已绑定 {0}', [inviteBoundCode], language)}}</view>
-      <block wx:elif="{{inviteStateReady}}">
-        <input class="invite-input" value="{{inviteDraft}}" maxlength="14" placeholder="{{i18n.f('输入好友的14位邀请码', [], language)}}" disabled="{{inviteSubmitting}}" bindinput="onInviteInput" />
-        <button size="mini" class="primary-button invite-submit" loading="{{inviteSubmitting}}" disabled="{{inviteSubmitting || loggingOut}}" bindtap="onBindInvite">{{i18n.t(inviteSubmitting ? '正在绑定' : '绑定邀请码', language)}}</button>
-      </block>
-      <view wx:if="{{inviteError}}" class="invite-error">{{i18n.t(inviteError, language)}}</view>
-      <button wx:if="{{!inviteLoading && !inviteStateReady}}" size="mini" class="secondary-button invite-submit" bindtap="loadInviteState">{{i18n.f('重新读取', [], language)}}</button>
-    </view>
-  </view>
-
-  <view class="card" id="training-stats">
-    <view class="section-title">{{i18n.f('训练足迹', [], language)}}</view>
-    <view class="profile-stats-grid">
-      <view class="stats-item">
-        <view class="stats-value">{{pageData.trainingStats.monthLessons}}</view>
-        <view class="stats-note">{{i18n.f('本月场次', [], language)}}</view>
-      </view>
-      <view class="stats-item">
-        <view class="stats-value">{{pageData.trainingStats.streakDays}}</view>
-        <view class="stats-note">{{i18n.f('累计到店天数', [], language)}}</view>
-      </view>
-      <view class="stats-item">
-        <view class="stats-value">{{pageData.trainingStats.totalLessons || 0}}</view>
-        <view class="stats-note">{{i18n.f('累计训练', [], language)}}</view>
-      </view>
-    </view>
-  </view>
-
-  <view class="card">
-    <view class="menu-list">
-      <view class="menu-item" bindtap="onShowRules" hover-class="tap-feedback"><text>{{i18n.f('预约与核销规则', [], language)}}</text><text class="menu-arrow">></text></view>
-      <view class="menu-item" bindtap="onShowTrend" hover-class="tap-feedback"><text>{{i18n.f('我的到店趋势', [], language)}}</text><text class="menu-arrow">></text></view>
-      <view class="menu-item" bindtap="onShowNotices" hover-class="tap-feedback"><text>{{i18n.f('消息与公告', [], language)}}</text><text class="menu-arrow">></text></view>
-      <view class="menu-item" bindtap="onShowHelp" hover-class="tap-feedback"><text>{{i18n.f('帮助与客服', [], language)}}</text><text class="menu-arrow">></text></view>
-    </view>
-  </view>
-
-  <view wx:if="{{runtime.role === 'coach' || runtime.role === 'admin'}}" class="card coach-profile-entry"><view class="menu-item" bindtap="goCoachEditor" hover-class="tap-feedback"><view><view class="section-heading">{{i18n.f('我的教练资料', [], language)}}</view><view class="page-caption">{{i18n.f('完善介绍、荣誉和照片', [], language)}}</view></view><text class="menu-arrow">›</text></view></view>
-  </block>
-
-  <language-setting bindchange="onLanguageChange"></language-setting>
-  <view wx:if="{{runtime.isAuthenticated}}" class="card logout-card">
-    <button class="logout-button" loading="{{loggingOut}}" disabled="{{loggingOut}}" bindtap="onLogout">{{i18n.f('退出登录', [], language)}}</button>
-  </view>
-  <app-tabbar id="tabbar" current="/pages/profile/index"></app-tabbar>
+<page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
+<view wx:if="{{!runtime.isAuthenticated}}" class="card login-guide-card">
+<view class="section-title">{{i18n.f('登录后解锁全部功能', [], language)}}</view>
+<view class="card-desc" style="margin-bottom:16px;">{{i18n.f('使用手机号快捷登录，查看权益余额、预约记录和身份核验码。', [], language)}}</view>
+<button class="primary-button" bindtap="goLogin">{{i18n.f('手机号快捷登录', [], language)}}</button>
+</view>
+<view wx:if="{{runtime.isAuthenticated}}" class="profile-hero">
+<image class="profile-hero-photo" src="/images/backgrounds/gym-header.jpg" mode="aspectFill" aria-hidden="true"></image>
+<view class="profile-hero-shade"></view>
+<view class="profile-hero-top">
+<view class="profile-avatar-block" bindtap="onUploadAvatar"><image wx:if="{{runtime.userProfile.avatarUrl}}" class="avatar-square" src="{{runtime.userProfile.avatarUrl}}" mode="aspectFill"></image><view wx:else class="avatar-square">{{avatarText}}</view><button class="avatar-upload-button" catchtap="onUploadAvatar" loading="{{avatarUploading}}" disabled="{{avatarUploading || loggingOut || nicknameSubmitting}}">{{i18n.f('上传头像', [], language)}}</button></view>
+<view class="profile-hero-main">
+<view class="profile-name-row">
+<view class="profile-name">{{runtime.userProfile.nickname}}</view>
+<view class="mini-role-tag">{{i18n.t(runtime.roleLabel, language)}}</view>
+</view>
+<view class="profile-meta-line">{{maskedPhone}}<text wx:if="{{runtime.currentStore.name}}"> · {{runtime.currentStore.name}}</text></view>
+<view wx:if="{{runtime.role === 'coach'}}" class="profile-level">{{i18n.t(runtime.userProfile.levelText, language)}}</view>
+<button class="profile-edit-button" bindtap="openNicknameEditor">{{i18n.f('编辑', [], language)}}</button>
+</view>
+</view>
+<view class="hero-stats-bar" id="training-stats">
+<view class="hero-stat"><view class="hero-stat-val">{{pageData.trainingStats.monthLessons || 0}}</view><view class="hero-stat-lbl">{{i18n.f('本月场次', [], language)}}</view></view>
+<view class="hero-stat-div"></view>
+<view class="hero-stat"><view class="hero-stat-val">{{pageData.trainingStats.streakDays || 0}}</view><view class="hero-stat-lbl">{{i18n.f('累计到店天数', [], language)}}</view></view>
+<view class="hero-stat-div"></view>
+<view class="hero-stat"><view class="hero-stat-val">{{pageData.trainingStats.totalLessons || 0}}</view><view class="hero-stat-lbl">{{i18n.f('累计训练', [], language)}}</view></view>
+</view>
+</view>
+<view wx:if="{{showNicknameEditor}}" class="nickname-mask">
+<view class="nickname-panel">
+<view class="nickname-title">{{i18n.f('更改用户名', [], language)}}</view>
+<input class="nickname-input" value="{{nicknameDraft}}" maxlength="20" placeholder="{{i18n.f('请输入新的用户名', [], language)}}" focus="{{showNicknameEditor}}" confirm-type="done" bindinput="onNicknameInput" bindconfirm="submitNicknameChange" />
+<view wx:if="{{nicknameError}}" class="nickname-error">{{i18n.t(nicknameError, language)}}</view>
+<view class="nickname-actions">
+<button class="nickname-cancel" bindtap="closeNicknameEditor" disabled="{{nicknameSubmitting}}">{{i18n.f('取消', [], language)}}</button>
+<button class="nickname-confirm" bindtap="submitNicknameChange" loading="{{nicknameSubmitting}}" disabled="{{nicknameSubmitting}}">{{i18n.t(nicknameSubmitting ? '保存中...' : '保存', language)}}</button>
+</view>
+</view>
+</view>
+<block wx:if="{{runtime.isAuthenticated}}">
+<view class="card profile-assets-card">
+<view class="headline-row">
+<view class="section-heading">{{i18n.f('我的训练权益', [], language)}}</view>
+<navigator class="inline-link booking-all-link" url="/pages/records/index">{{i18n.t('课程记录 ›', language)}}</navigator>
+</view>
+<view class="metric-grid">
+<view class="metric-item">
+<view class="metric-label">{{i18n.f('专属训练', [], language)}}</view>
+<view class="metric-value">{{pageData.assets.privateUnlimited ? i18n.t('无限', language) : pageData.assets.privateCount}}<text wx:if="{{!pageData.assets.privateUnlimited}}" class="metric-unit">{{i18n.f('次', [], language)}}</text></view>
+<view wx:if="{{pageData.assets.privateUnlimited}}" class="metric-note">{{i18n.f('次数余额 {0} 次', [pageData.assets.privateCount], language)}}</view>
+<view class="metric-expiry {{(pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? '' : 'metric-expiry-none'}}">{{i18n.t((pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? (pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) + ' 到期' : '无到期限制', language)}}</view>
+</view>
+<view class="metric-item">
+<view class="metric-label">{{i18n.f('团体训练', [], language)}}</view>
+<view class="metric-value">{{pageData.assets.groupUnlimited ? i18n.t('无限', language) : pageData.assets.groupCount}}<text wx:if="{{!pageData.assets.groupUnlimited}}" class="metric-unit">{{i18n.f('次', [], language)}}</text></view>
+<view wx:if="{{pageData.assets.groupUnlimited}}" class="metric-note">{{i18n.f('次数余额 {0} 次', [pageData.assets.groupCount], language)}}</view>
+<view class="metric-expiry {{(pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) ? '' : 'metric-expiry-none'}}">{{i18n.t((pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) ? (pageData.assets.groupUnlimited ? pageData.assets.groupUnlimitedExpiry : pageData.assets.groupExpiry) + ' 到期' : '无到期限制', language)}}</view>
+</view>
+</view>
+<view class="assets-footnote">{{i18n.f('权益有效期以到期日期为准，预约开课前 2 小时可取消。', [], language)}}</view>
+</view>
+<view class="card" id="bookings-section">
+<view class="headline-row">
+<view class="section-heading">{{i18n.f('我的预约', [], language)}}</view>
+<navigator class="inline-link booking-all-link" url="/pages/bookings/index">{{i18n.f('全部预约 ›', [], language)}}</navigator>
+</view>
+<view wx:if="{{!pageBusy && !pageError && !pageData.myBookings.length}}" class="compact-empty">
+<view class="compact-empty-copy"><view class="compact-empty-title">{{i18n.f('你的训练计划，从下一次开始', [], language)}}</view><view class="compact-empty-desc">{{i18n.f('选一个合适的场次，让坚持发生。', [], language)}}</view></view>
+<navigator class="compact-empty-cta" url="/pages/booking/index">{{i18n.f('去预约训练 →', [], language)}}</navigator>
+</view>
+<view wx:for="{{pageData.myBookings}}" wx:key="id" class="booking-item">
+<view class="booking-date-block"><view class="booking-date-day">{{item.dateDay}}</view><view class="booking-date-month">{{i18n.t(item.dateText, language)}}</view></view>
+<view class="booking-main-block">
+<view class="headline-row"><view class="booking-title-text">{{item.title}}</view><view class="status-chip {{item.status === '待到店' ? 'active' : ''}}">{{i18n.t(item.status, language)}}</view></view>
+<view class="card-desc">{{item.timeRange}}</view>
+<view wx:if="{{item.changeReason}}" class="card-desc">{{i18n.f('排课调整：{0}', [item.changeReason], language)}}</view>
+<view wx:if="{{item.cancelReason}}" class="card-desc">{{i18n.f('取消原因：{0}', [item.cancelReason], language)}}</view>
+<view wx:if="{{item.sourceLabel}}" class="page-caption">{{i18n.t(item.sourceLabel, language)}}</view><view wx:if="{{item.status === '待到店' && !item.canCancel}}" class="page-caption">{{i18n.t(item.cancelHint, language)}}</view>
+<button wx:if="{{item.canCancel}}" class="secondary-button booking-cancel-btn" loading="{{cancellingBookingId === item.id}}" disabled="{{loggingOut || cancellingBookingId || pageBusy || pageError}}" data-booking-id="{{item.id}}" bindtap="onCancelBooking">{{i18n.f('取消预约', [], language)}}</button>
+</view>
+</view>
+</view>
+<view class="card profile-group-card">
+<view id="identity-section" class="group-row" bindtap="onToggleIdentity" hover-class="tap-feedback">
+<view class="group-row-main"><text class="group-row-title">{{i18n.f('到店身份码', [], language)}}</text><text class="group-row-sub">{{i18n.f('需要时展开，出示给场馆人员', [], language)}}</text></view>
+<view class="collapse-toggle"><view class="collapse-chevron {{identityExpanded ? 'expanded' : ''}}"></view></view>
+</view>
+<view wx:if="{{identityExpanded}}" class="qr-frame"><view class="qr-inner"><view class="qr-code-box"><image wx:if="{{qrCodeImageSrc}}" class="qr-code-image" src="{{qrCodeImageSrc}}" mode="aspectFit"></image><view wx:elif="{{qrCodeLoading}}" class="qr-placeholder">{{i18n.f('正在准备身份码…', [], language)}}</view><view wx:else class="qr-placeholder">{{i18n.t(qrCodeError || '点击重试生成身份码', language)}}</view></view><button wx:if="{{qrCodeError}}" class="secondary-button" bindtap="onRetryQr">{{i18n.f('重新生成', [], language)}}</button><view class="page-caption">{{i18n.f('仅用于展示身份，到场由工作人员确认。', [], language)}}</view></view></view>
+<view class="group-row" bindtap="goPoints" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('我的积分', [], language)}}</text><text class="menu-arrow">{{i18n.f('查看余额与明细 ›', [], language)}}</text></view>
+<view class="group-row" bindtap="goPointsMall" hover-class="tap-feedback"><text class="group-row-title">{{i18n.t('积分商城', language)}}</text><text class="menu-arrow">›</text></view>
+<view class="group-row" bindtap="onToggleInvite" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('绑定邀请码', [], language)}}</text><text class="menu-arrow">{{i18n.t(inviteExpanded ? '收起' : '展开', language)}}</text></view>
+<view wx:if="{{inviteExpanded}}" class="invite-form">
+<view class="card-desc">{{i18n.f('绑定不赠积分。绑定后，你的消费按返积分比例计入邀请人积分。每人限绑定一次。', [], language)}}</view>
+<view wx:if="{{inviteLoading}}" class="page-caption">{{i18n.f('正在确认绑定状态…', [], language)}}</view>
+<view wx:elif="{{inviteBound}}" class="invite-bound">{{i18n.f('已绑定 {0}', [inviteBoundCode], language)}}</view>
+<block wx:elif="{{inviteStateReady}}">
+<input class="invite-input" value="{{inviteDraft}}" maxlength="14" placeholder="{{i18n.f('输入好友的14位邀请码', [], language)}}" disabled="{{inviteSubmitting}}" bindinput="onInviteInput" />
+<button size="mini" class="primary-button invite-submit" loading="{{inviteSubmitting}}" disabled="{{inviteSubmitting || loggingOut}}" bindtap="onBindInvite">{{i18n.t(inviteSubmitting ? '正在绑定' : '绑定邀请码', language)}}</button>
+</block>
+<view wx:if="{{inviteError}}" class="invite-error">{{i18n.t(inviteError, language)}}</view>
+<button wx:if="{{!inviteLoading && !inviteStateReady}}" size="mini" class="secondary-button invite-submit" bindtap="loadInviteState">{{i18n.f('重新读取', [], language)}}</button>
+</view>
+<view wx:if="{{runtime.isCoach}}" class="group-row" bindtap="goCoachEditor" hover-class="tap-feedback"><view class="group-row-main"><text class="group-row-title">{{i18n.f('我的教练资料', [], language)}}</text><text class="group-row-sub">{{i18n.f('完善介绍、荣誉和照片', [], language)}}</text></view><text class="menu-arrow">›</text></view>
+</view>
+<view class="card profile-group-card">
+<view class="group-row" bindtap="onShowRules" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('预约与核销规则', [], language)}}</text><text class="menu-arrow">›</text></view>
+<view class="group-row" bindtap="onShowTrend" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('我的到店趋势', [], language)}}</text><text class="menu-arrow">›</text></view>
+<view class="group-row" bindtap="onShowNotices" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('消息与公告', [], language)}}</text><text class="menu-arrow">›</text></view>
+<view class="group-row" bindtap="onShowHelp" hover-class="tap-feedback"><text class="group-row-title">{{i18n.f('帮助与客服', [], language)}}</text><text class="menu-arrow">›</text></view>
+</view>
+</block>
+<language-setting bindchange="onLanguageChange"></language-setting>
+<button wx:if="{{runtime.isAuthenticated}}" class="logout-button" loading="{{loggingOut}}" disabled="{{loggingOut}}" bindtap="onLogout">{{i18n.f('退出登录', [], language)}}</button>
+<app-tabbar id="tabbar" current="/pages/profile/index"></app-tabbar>
 </view>

@@ -1,172 +1,19 @@
-.tabbar-wrap {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 99;
-  padding: 0 0 env(safe-area-inset-bottom);
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px);
-}
-
-.tabbar {
-  display: flex;
-  gap: 0;
-  padding: 14rpx 18rpx 18rpx;
-  border-top: 1rpx solid rgba(221, 226, 235, 0.86);
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: none;
-}
-
-.tab-item {
-  flex: 1;
-  min-height: 92rpx;
-  text-align: center;
-}
-
-.tab-symbol {
-  position: relative;
-  width: 38rpx;
-  height: 38rpx;
-  margin: 0 auto;
-  color: #7c8076;
-}
-
-.tab-symbol-home::before {
-  content: '';
-  position: absolute;
-  left: 8rpx;
-  top: 12rpx;
-  width: 22rpx;
-  height: 18rpx;
-  border: 3rpx solid currentColor;
-  border-top: none;
-}
-
-.tab-symbol-home::after {
-  content: '';
-  position: absolute;
-  left: 7rpx;
-  top: 4rpx;
-  width: 20rpx;
-  height: 20rpx;
-  border-left: 3rpx solid currentColor;
-  border-top: 3rpx solid currentColor;
-  transform: rotate(45deg);
-}
-
-.tab-symbol-booking::before {
-  content: '';
-  position: absolute;
-  left: 6rpx;
-  top: 8rpx;
-  width: 26rpx;
-  height: 24rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 4rpx;
-}
-
-.tab-symbol-booking::after {
-  content: '';
-  position: absolute;
-  left: 12rpx;
-  right: 12rpx;
-  top: 4rpx;
-  height: 10rpx;
-  border-left: 3rpx solid currentColor;
-  border-right: 3rpx solid currentColor;
-}
-
-.tab-symbol-workspace::before {
-  content: '';
-  position: absolute;
-  left: 4rpx;
-  top: 18rpx;
-  width: 30rpx;
-  height: 3rpx;
-  background: currentColor;
-  box-shadow: 0 -10rpx 0 currentColor, 0 10rpx 0 currentColor;
-}
-
-.tab-symbol-workspace::after {
-  content: '';
-  position: absolute;
-  right: 5rpx;
-  top: 4rpx;
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: -16rpx 10rpx 0 currentColor, -6rpx 20rpx 0 currentColor;
-}
-
-.tab-symbol-admin::before {
-  content: '';
-  position: absolute;
-  left: 4rpx;
-  top: 18rpx;
-  width: 30rpx;
-  height: 3rpx;
-  background: currentColor;
-  transform: rotate(20deg);
-}
-
-.tab-symbol-admin::after {
-  content: '';
-  position: absolute;
-  left: 6rpx;
-  top: 8rpx;
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 18rpx 13rpx 0 currentColor;
-}
-
-.tab-symbol-profile::before {
-  content: '';
-  position: absolute;
-  left: 12rpx;
-  top: 4rpx;
-  width: 14rpx;
-  height: 14rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 50%;
-}
-
-.tab-symbol-profile::after {
-  content: '';
-  position: absolute;
-  left: 6rpx;
-  bottom: 2rpx;
-  width: 26rpx;
-  height: 16rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 20rpx 20rpx 0 0;
-  border-bottom: none;
-}
-
-.tab-icon {
-  margin-top: 4rpx;
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  color: #7c8076;
-  font-weight: 600;
-}
-
-.tab-label {
-  display: block;
-  margin-top: 14rpx;
-  font-size: 23rpx;
-  color: #7c8076;
-  font-weight: 700;
-}
-
-.tab-pressed { opacity: 0.6; }
-.tab-item.is-active::after { content: ''; display: block; width: 8rpx; height: 8rpx; border-radius: 50%; background: #c7452d; margin: 8rpx auto 0; }
-
-.tab-item.is-active .tab-symbol,
-.tab-item.is-active .tab-icon,
-.tab-item.is-active .tab-label {
-  color: #c7452d;
-}
+.tabbar-wrap{position:fixed;left:0;right:0;bottom:0;z-index:99;padding:0 0 env(safe-area-inset-bottom);background:rgba(255,255,255,.92);backdrop-filter:blur(20px);box-shadow:0 -8rpx 28rpx rgba(32,37,31,.06)}
+.tabbar{display:flex;gap:6rpx;padding:12rpx 16rpx 14rpx;border-top:1rpx solid rgba(32,37,31,.07)}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:92rpx;padding:8rpx 4rpx;border-radius:18rpx;text-align:center;transition:background-color 160ms ease,transform 140ms ease}
+.tab-item.is-active{background:#fdf2ee}
+.tab-symbol{position:relative;width:38rpx;height:38rpx;margin:0 auto;color:#7a8074;transition:color 160ms ease}
+.tab-symbol-home::before{content:'';position:absolute;left:8rpx;top:13rpx;width:22rpx;height:18rpx;border:3rpx solid currentColor;border-top:none;border-radius:0 0 4rpx 4rpx}
+.tab-symbol-home::after{content:'';position:absolute;left:7rpx;top:5rpx;width:20rpx;height:20rpx;border-left:3rpx solid currentColor;border-top:3rpx solid currentColor;transform:rotate(45deg)}
+.tab-symbol-booking::before{content:'';position:absolute;left:6rpx;top:8rpx;width:26rpx;height:24rpx;border:3rpx solid currentColor;border-radius:6rpx}
+.tab-symbol-booking::after{content:'';position:absolute;left:12rpx;right:12rpx;top:4rpx;height:10rpx;border-left:3rpx solid currentColor;border-right:3rpx solid currentColor}
+.tab-symbol-workspace::before{content:'';position:absolute;left:4rpx;top:18rpx;width:30rpx;height:3rpx;border-radius:2rpx;background:currentColor;box-shadow:0 -10rpx 0 currentColor,0 10rpx 0 currentColor}
+.tab-symbol-workspace::after{content:'';position:absolute;right:5rpx;top:4rpx;width:8rpx;height:8rpx;border-radius:50%;background:currentColor;box-shadow:-16rpx 10rpx 0 currentColor,-6rpx 20rpx 0 currentColor}
+.tab-symbol-admin::before{content:'';position:absolute;left:4rpx;top:18rpx;width:30rpx;height:3rpx;border-radius:2rpx;background:currentColor;transform:rotate(20deg)}
+.tab-symbol-admin::after{content:'';position:absolute;left:6rpx;top:8rpx;width:8rpx;height:8rpx;border-radius:50%;background:currentColor;box-shadow:18rpx 13rpx 0 currentColor}
+.tab-symbol-profile::before{content:'';position:absolute;left:12rpx;top:4rpx;width:14rpx;height:14rpx;border:3rpx solid currentColor;border-radius:50%}
+.tab-symbol-profile::after{content:'';position:absolute;left:6rpx;bottom:2rpx;width:26rpx;height:16rpx;border:3rpx solid currentColor;border-radius:20rpx 20rpx 0 0;border-bottom:none}
+.tab-icon{margin-top:4rpx;font-size:18rpx;letter-spacing:1rpx;color:#7a8074;font-weight:600}
+.tab-label{display:block;margin-top:10rpx;font-size:21rpx;color:#7a8074;font-weight:600;line-height:1.2}
+.tab-pressed{opacity:.7;transform:scale(.95)}
+.tab-item.is-active .tab-symbol,.tab-item.is-active .tab-icon,.tab-item.is-active .tab-label{color:#c7452d;font-weight:700}

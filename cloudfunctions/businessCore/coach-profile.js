@@ -1,4 +1,5 @@
 const crypto = require('crypto')
+const { isCoach } = require('./roles')
 
 const mediaPrefix = userId => 'profile-media/' + crypto.createHash('sha256').update(userId).digest('hex').slice(0, 32) + '/'
 function profileView(user) {
@@ -34,7 +35,7 @@ module.exports = function createCoachProfiles({ db, collections: C, cloud, getDo
     if (!user || user.is_deleted || Number(user.status) !== 1 || user.openid !== cloud.getWXContext().OPENID) throw Object.assign(new Error('登录状态已变化，请重新登录'), { code: 'LOGIN_REQUIRED' })
     return user
   }
-  function staff(user) { if (![2, 3].includes(Number(user.role))) throw Object.assign(new Error('只有教练或管理员可以编辑教练介绍'), { code: 'FORBIDDEN' }) }
+  function staff(user) { if (!isCoach(user)) throw Object.assign(new Error('只有教练可以编辑教练介绍'), { code: 'FORBIDDEN' }) }
   async function checkFiles(files) {
     if (!files.length) return
     const result = await cloud.getTempFileURL({ fileList: files })
@@ -44,7 +45,7 @@ module.exports = function createCoachProfiles({ db, collections: C, cloud, getDo
     async getCoachProfile(event) {
       const id = String((event.payload || {}).coachId || '')
       const user = id ? (await getDocById(C.USER, id)).data : null
-      if (!user || user.is_deleted || Number(user.status) !== 1 || ![2, 3].includes(Number(user.role))) return buildFail('教练暂不可预约，请返回重新选择', 'COACH_PROFILE_UNAVAILABLE')
+      if (!user || user.is_deleted || Number(user.status) !== 1 || !isCoach(user)) return buildFail('教练暂不可预约，请返回重新选择', 'COACH_PROFILE_UNAVAILABLE')
       return buildSuccess({ coach: profileView(user) })
     },
     async getOwnCoachProfile(event) {

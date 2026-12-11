@@ -6,6 +6,7 @@ async function fixture(role = 3) {
   const state = createDatabase(), context = { OPENID: 'operator', ENV: 'test-env' }, main = loadFunction(state, {}, context)
   const session = await login(main, '13812345678'), userId = session.data.userProfile.id
   state.collections.get('app_user').get(userId).role = role
+  if (role === 3) state.collections.get('app_user').get(userId).roles = ['client', 'coach', 'admin']
   const format = hours => new Date(Date.now() + hours * 3600000 + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
   state.collections.get('biz_class_schedule').set('slot', { _id: 'slot', store_id: 'gaoxin', store_name: '门店', coach_id: userId, title: '测试训练', class_type: 1, start_time: format(24), end_time: format(25), max_capacity: 100, booked_count: 0, status: 1, is_deleted: false })
   state.collections.get('user_asset').set(userId + '_1', { _id: userId + '_1', user_id: userId, asset_type: 1, balance: 5, total_earned: 5, expiry_date: '2099-01-01', is_deleted: false })
@@ -19,12 +20,14 @@ test('管理员可管理门店全部教练排课，普通教练不能借全部�
   f.state.collections.get('biz_class_schedule').set('other', { ...s, _id: 'other', coach_id: 'other-coach' })
   assert.equal((await f.call('getCoachScheduleViewData', { storeId: 'gaoxin', allCoaches: true })).data.plans.length, 2)
   f.state.collections.get('app_user').get(f.userId).role = 2
+  f.state.collections.get('app_user').get(f.userId).roles = ['client', 'coach']
   assert.equal((await f.call('getCoachScheduleViewData', { storeId: 'gaoxin', allCoaches: true })).data.plans.length, 1)
 })
 test('客户不能修改或取消排课，教练不能撤销派发与核销', async () => {
   const f = await fixture(1)
   for (const action of ['getScheduleAdjustmentData', 'updateCoachSchedule', 'cancelCoachSchedule', 'getCorrectionRecords', 'reverseOperation']) assert.equal((await f.call(action)).code, 'FORBIDDEN')
   f.state.collections.get('app_user').get(f.userId).role = 2
+  f.state.collections.get('app_user').get(f.userId).roles = ['client', 'coach']
   assert.equal((await f.call('reverseOperation')).code, 'FORBIDDEN')
 })
 test('排课修改展示客户且保存原因和前后快照，重复请求不重复修改', async () => {

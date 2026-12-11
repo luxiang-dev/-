@@ -123,6 +123,7 @@ function loadFunction(state, env = {}, context = { OPENID: 'real-openid', ENV: '
       if (name === './private-booking') return require('../private-booking')
       if (name === './adjustments') return require('../adjustments')
       if (name === './request-policy') return require('../request-policy')
+      if (name === './roles') return require('../roles')
       if (name === './user-feedback') return require('../user-feedback')
       throw new Error(name)
     },

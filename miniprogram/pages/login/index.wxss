@@ -1,82 +1,23 @@
-.login-page { padding:32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); background:#f5f4ef; }
-.login-hero { position:relative; height:540rpx; overflow:hidden; border-radius:16rpx; padding:40rpx 32rpx; background:#20251f; }
-.login-cover,.login-cover-shade { position:absolute; left:0; top:0; width:100%; height:100%; }.login-cover-shade { background:linear-gradient(90deg,rgba(19,26,17,.94),rgba(19,26,17,.35)); }
-.login-badge,.login-title,.login-subtitle { position:relative; }.login-badge { color:#d2d6c6; font-size:21rpx; letter-spacing:3rpx; }.login-title { margin-top:72rpx; color:#fffef5; font-size:54rpx; line-height:1.4; font-weight:600; }.login-subtitle { color:#c9cdbd; font-size:24rpx; margin-top:28rpx; }
-.login-card { margin-top:28rpx; padding:32rpx; }.login-tip { color:#7c8076; font-size:25rpx; line-height:1.7; margin-top:16rpx; }.login-button { margin-top:30rpx; }.login-error { color:#a23926; font-size:24rpx; margin-top:20rpx; line-height:1.6; }.login-browse { margin-top:28rpx; line-height:80rpx; color:#68715e; font-size:25rpx; }
-.privacy-mask {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 220;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 28rpx;
-  background: rgba(32, 37, 31, 0.45);
-  backdrop-filter: blur(10px);
-}
-
-.privacy-panel {
-  width: 100%;
-  max-width: 660rpx;
-  padding: 34rpx 32rpx 30rpx;
-  border: 1rpx solid #ecd8cf;
-  border-radius: 16rpx;
-  background: #ffffff;
-  box-shadow: 0 30rpx 80rpx rgba(32, 37, 31, 0.18);
-}
-
-.privacy-title {
-  color: #20251f;
-  font-size: 34rpx;
-  line-height: 1.35;
-  font-weight: 600;
-}
-
-.privacy-content {
-  margin-top: 22rpx;
-  color: #73786e;
-  font-size: 26rpx;
-  line-height: 1.7;
-  text-align: left;
-}
-
-.privacy-link {
-  color: #c7452d;
-  font-weight: 600;
-}
-
-.privacy-actions {
-  display: flex;
-  gap: 18rpx;
-  margin-top: 32rpx;
-}
-
-.privacy-cancel,
-.privacy-confirm {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 86rpx;
-  margin: 0;
-  padding: 0 18rpx;
-  border-radius: 16rpx;
-  font-size: 26rpx;
-  line-height: 1.2;
-  font-weight: 600;
-}
-
-.privacy-cancel {
-  border: 1rpx solid #e1e3d9;
-  background: #f7f7f2;
-  color: #20251f;
-}
-
-.privacy-confirm {
-  background: #c7452d;
-  color: #ffffff;
-  box-shadow: 0 18rpx 36rpx rgba(199, 69, 45, 0.22);
-}
+.login-page{padding:28rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));background:#f5f4ef}
+.login-hero{position:relative;height:520rpx;overflow:hidden;border-radius:26rpx;padding:44rpx 34rpx;background:#233229;box-shadow:0 18rpx 42rpx rgba(25,36,29,.16)}
+.login-hero::after{content:'';position:absolute;left:34rpx;bottom:0;width:92rpx;height:6rpx;border-radius:6rpx 6rpx 0 0;background:#c7452d;z-index:2;pointer-events:none}
+.login-cover,.login-cover-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.login-cover-shade{background:linear-gradient(105deg,rgba(20,29,23,.94) 0%,rgba(20,29,23,.44) 100%)}
+.login-badge,.login-title,.login-subtitle{position:relative;z-index:1}
+.login-badge{display:inline-block;padding:6rpx 16rpx;border-radius:999rpx;background:rgba(255,255,255,.14);border:1rpx solid rgba(255,255,255,.22);color:#f5f4ef;font-size:20rpx;font-weight:600;letter-spacing:2rpx}
+.login-title{margin-top:64rpx;color:#fff;font-size:52rpx;line-height:1.35;font-weight:700;letter-spacing:-.5rpx}
+.login-subtitle{color:rgba(245,244,239,.8);font-size:24rpx;line-height:1.6;margin-top:24rpx}
+.login-card{margin-top:26rpx;padding:34rpx 30rpx}
+.login-tip{color:#6d7367;font-size:24rpx;line-height:1.7;margin-top:14rpx}
+.login-button{margin-top:30rpx}
+.login-error{color:#b63b25;font-size:23rpx;font-weight:600;margin-top:20rpx;padding:16rpx 20rpx;border-radius:14rpx;background:#fdf3ef;border:1rpx solid #f0d3c8;line-height:1.6}
+.login-browse{margin-top:24rpx;min-height:82rpx;line-height:82rpx;border-radius:16rpx;color:#5a6156;font-size:25rpx;font-weight:600}
+.privacy-mask{position:fixed;inset:0;z-index:220;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(20,27,22,.52);backdrop-filter:blur(6px)}
+.privacy-panel{width:100%;padding:38rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));border-radius:32rpx 32rpx 0 0;background:#fff;box-shadow:0 -20rpx 60rpx rgba(20,26,21,.2)}
+.privacy-title{color:#20251f;font-size:34rpx;line-height:1.35;font-weight:700}
+.privacy-content{margin-top:20rpx;color:#5a6156;font-size:25rpx;line-height:1.75;text-align:left}
+.privacy-link{color:#c7452d;font-weight:600}
+.privacy-actions{display:flex;gap:16rpx;margin-top:32rpx}
+.privacy-cancel,.privacy-confirm{flex:1;display:flex;align-items:center;justify-content:center;min-height:88rpx;margin:0;padding:0 18rpx;border-radius:16rpx;font-size:26rpx;line-height:1.2;font-weight:600}
+.privacy-cancel{border:1rpx solid #dfe2d8;background:#f6f6f0;color:#20251f}
+.privacy-confirm{background:linear-gradient(180deg,#cf4b32 0%,#bf3f28 100%);color:#fff;box-shadow:0 10rpx 22rpx rgba(199,69,45,.22)}

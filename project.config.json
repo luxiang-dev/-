@@ -145,6 +145,10 @@
       {
         "type": "file",
         "value": "images/scf-enter.png"
+      },
+      {
+        "type": "file",
+        "value": "utils/mock-data.js"
       }
     ],
     "include": []

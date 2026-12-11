@@ -1,0 +1,80 @@
+<wxs module="i18n" src="../../utils/i18n.wxs" />
+<view class="page-shell locale-page locale-{{language}} records-page">
+<page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry" />
+<view wx:if="{{!runtime.isAuthenticated && !pageBusy}}" class="card guest-card">
+<view class="section-heading">{{i18n.t('登录后查看课程使用记录', language)}}</view>
+<view class="card-desc">{{i18n.t('查看你的上课核销、预约状态与课时派发流水。', language)}}</view>
+<button class="primary-button guest-btn" bindtap="goLogin">{{i18n.t('前往登录', language)}}</button>
+</view>
+<block wx:elif="{{runtime.isAuthenticated}}">
+<view class="records-hero">
+<view class="hero-top">
+<view class="hero-main">
+<view class="hero-eyebrow">{{isSelf ? 'MY COURSE LEDGER' : 'MEMBER COURSE LEDGER'}}</view>
+<view class="hero-name">{{user ? user.name : (targetUserName || i18n.t('课程使用记录', language))}}</view>
+<view class="hero-meta">
+<text wx:if="{{user && user.phone}}">{{user.phone}}</text>
+<text wx:if="{{user && user.phone && user.homeStoreName}}" class="meta-dot">·</text>
+<text wx:if="{{user && user.homeStoreName}}">{{user.homeStoreName}}</text>
+</view>
+</view>
+<view wx:if="{{user && user.roleLabel}}" class="hero-role">{{i18n.t(user.roleLabel, language)}}</view>
+</view>
+<view wx:if="{{assets}}" class="hero-balances">
+<view class="balance-cell">
+<view class="balance-label">{{i18n.t('专属训练', language)}}</view>
+<view class="balance-value">{{assets.privateUnlimited ? i18n.t('无限', language) : assets.privateCount}}<text wx:if="{{!assets.privateUnlimited}}" class="balance-unit">{{i18n.t('次', language)}}</text></view>
+<view class="balance-sub">{{i18n.f('已核销 {0} 次', [summary.privateUsed], language)}}</view>
+</view>
+<view class="balance-divider"></view>
+<view class="balance-cell">
+<view class="balance-label">{{i18n.t('团体训练', language)}}</view>
+<view class="balance-value">{{assets.groupUnlimited ? i18n.t('无限', language) : assets.groupCount}}<text wx:if="{{!assets.groupUnlimited}}" class="balance-unit">{{i18n.t('次', language)}}</text></view>
+<view class="balance-sub">{{i18n.f('已核销 {0} 次', [summary.groupUsed], language)}}</view>
+</view>
+</view>
+</view>
+<scroll-view scroll-x class="filter-scroll" enable-flex="true">
+<view class="filter-row">
+<view wx:for="{{filters}}" wx:key="value" class="filter-chip {{filter === item.value ? 'active' : ''}}" data-filter="{{item.value}}" bindtap="onFilter">
+<text>{{i18n.t(item.label, language)}}</text>
+<text class="chip-count">{{summary[item.value] || 0}}</text>
+</view>
+</view>
+</scroll-view>
+<view wx:if="{{!records.length && !pageBusy && !pageError}}" class="card empty-card">
+<view class="empty-title">{{i18n.t('暂无课程使用记录', language)}}</view>
+<view class="card-desc">{{i18n.t('当前筛选下没有上课、预约或权益派发记录。', language)}}</view>
+</view>
+<view wx:if="{{records.length}}" class="record-list">
+<view wx:for="{{records}}" wx:key="id" class="card record-card">
+<view class="record-head">
+<view class="record-title-wrap">
+<view class="record-title">{{i18n.t(item.title, language)}}</view>
+<view class="record-tags">
+<text class="mini-tag">{{i18n.t(item.typeLabel, language)}}</text>
+<text class="mini-tag">{{i18n.t(item.sourceLabel, language)}}</text>
+<text class="mini-tag status-{{item.statusTone}}">{{i18n.t(item.statusLabel, language)}}</text>
+</view>
+</view>
+<view wx:if="{{item.deltaText}}" class="record-delta delta-{{item.deltaTone}}">{{i18n.t(item.deltaText, language)}}</view>
+</view>
+<view class="record-meta">
+<view wx:if="{{item.fullDate}}" class="meta-line">{{item.fullDate}}<text wx:if="{{item.timeRange}}"> {{item.timeRange}}</text></view>
+<view wx:if="{{item.coachName || item.storeName}}" class="meta-line">
+<text wx:if="{{item.coachName}}">{{i18n.t('教练', language)}}：{{item.coachName}}</text>
+<text wx:if="{{item.coachName && item.storeName}}"> · </text>
+<text wx:if="{{item.storeName}}">{{item.storeName}}</text>
+</view>
+<view wx:if="{{item.operatorName}}" class="meta-line">{{i18n.f('操作人：{0}', [item.operatorName], language)}}</view>
+<view wx:if="{{item.remark}}" class="meta-line meta-remark">{{item.remark}}</view>
+</view>
+</view>
+</view>
+<view wx:if="{{records.length}}" class="load-footer">
+<view wx:if="{{loadingMore}}" class="load-hint">{{i18n.t('正在加载更多…', language)}}</view>
+<view wx:elif="{{moreError}}" class="load-error" bindtap="onLoadMore">{{moreError}} · {{i18n.t('点击重试', language)}}</view>
+<view wx:elif="{{!hasMore}}" class="load-hint">{{i18n.t('已加载全部记录', language)}}</view>
+</view>
+</block>
+</view>

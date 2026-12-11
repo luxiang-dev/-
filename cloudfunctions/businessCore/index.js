@@ -3,6 +3,7 @@ const crypto = require('crypto')
 const { unlimitedAt, chargeFor, refundCount, refundPlan } = require('./entitlements')
 const { getUserMessage } = require('./user-feedback')
 const { PUBLIC_ACTIONS, authorizeRequest, parseBusinessTime, businessDate, canCancel } = require('./request-policy')
+const { normalizeUserRoles, isCoach, isAdmin, isStaff, primaryRole, legacyRoleNumber, roleKey, roleLabel, parseNextRoles, sameRoles } = require('./roles')
 
 cloud.init({
   env: cloud.DYNAMIC_CURRENT_ENV,
@@ -422,6 +423,7 @@ const HOME_NOTICES = [
 const { galleryView } = require('./store-gallery')
 
 const COACH_QUICK_ACTIONS = [
+  { id: 'bookings', title: '课程表', desc: '查看全部待上团课、专属预约与学员名单。' },
   { id: 'distribute', title: '权益派发', desc: '线下收款后给学员加权益，并形成审计流水。' },
   { id: 'class', title: '到场核销', desc: '进入单节名单，扫码或手动核销到场学员。' },
   { id: 'schedule', title: '排期管理', desc: '管理近期排期并临时新增场次计划。' },
@@ -502,11 +504,10 @@ function buildIdentityQrScene(user, minuteKey) {
 }
 
 function buildUserLevelText(user) {
-  const role = mapUserRoleToPageRole(user && user.role)
-  if (role === 'coach') {
+  if (isCoach(user)) {
     return user.coach_title || (user.level_label ? user.level_label + '场馆人员' : '场馆人员')
   }
-  if (role === 'admin') {
+  if (isAdmin(user)) {
     return '门店运营管理员'
   }
   return '综合格斗会员'
@@ -516,6 +517,7 @@ function buildUserProfileView(user) {
   if (!user) {
     return null
   }
+  const roles = normalizeUserRoles(user)
   return {
     id: user._id,
     avatarUrl: user.avatar_url || '', avatarVersion: Number(user.avatar_version || 0),
@@ -523,8 +525,12 @@ function buildUserProfileView(user) {
     phone: user.phone || '',
     levelText: buildUserLevelText(user),
     homeStoreId: user.home_store_id || '',
-    role: mapUserRoleToPageRole(user.role),
-    roleLabel: mapUserRoleToLabel(user.role),
+    role: primaryRole(user),
+    roles,
+    isCoach: isCoach(user),
+    isAdmin: isAdmin(user),
+    isStaff: isStaff(user),
+    roleLabel: roleLabel(user),
   }
 }
 
@@ -877,7 +883,7 @@ async function ensureAdminOperator() {
   if (!currentUser) {
     throw new Error('请先完成管理员登录')
   }
-  if (Number(currentUser.role) !== 3) {
+  if (!isAdmin(currentUser)) {
     throw new Error('当前账号没有管理员权限')
   }
   return currentUser
@@ -885,13 +891,17 @@ async function ensureAdminOperator() {
 
 function buildAdminUserManageItem(user, storeMap) {
   const homeStore = user && user.home_store_id && storeMap ? storeMap.get(user.home_store_id) : null
+  const roles = normalizeUserRoles(user)
   return {
     id: user._id,
     name: user.real_name || user.phone || '未命名用户',
     phone: user.phone || '',
-    role: Number(user.role || 1),
-    roleKey: mapUserRoleToPageRole(user.role),
-    roleLabel: mapUserRoleToLabel(user.role),
+    role: legacyRoleNumber(roles),
+    roles,
+    isCoach: isCoach(user),
+    isAdmin: isAdmin(user),
+    roleKey: roleKey(user),
+    roleLabel: roleLabel(user),
     homeStoreId: user.home_store_id || '',
     homeStoreName: homeStore ? homeStore.name : '',
     status: Number(user.status || 0),
@@ -1038,14 +1048,15 @@ async function getBookingViewData(event) {
       if (filters.coachId !== 'all') scheduleQuery.coach_id = filters.coachId
     }
     const selectedPrivateCoach = filters.type === 'private' && filters.coachId && filters.coachId !== 'all'
-    const [stores, coaches, schedules, bookings, assets, coachSchedules] = await Promise.all([
+    const [stores, allActiveUsers, schedules, bookings, assets, coachSchedules] = await Promise.all([
       listCollection(COLLECTIONS.STORE, { is_deleted: false, status: 1 }),
-      listCollection(COLLECTIONS.USER, { is_deleted: false, status: 1, role: _.in([2, 3, '2', '3']) }),
+      listAllCollection(COLLECTIONS.USER, { is_deleted: false, status: 1 }),
       listAllCollection(COLLECTIONS.CLASS_SCHEDULE, scheduleQuery),
       payload.userId ? listCollection(COLLECTIONS.BOOKING, { is_deleted: false, user_id: payload.userId, status: _.in([1, '1']) }) : [],
       payload.userId ? listCollection(COLLECTIONS.USER_ASSET, { is_deleted: false, user_id: payload.userId }) : [],
       selectedPrivateCoach ? listAllCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false, coach_id: filters.coachId }) : [],
     ])
+    const coaches = allActiveUsers.filter(isCoach)
 
     const pendingBookingIdSet = new Set(
       bookings.filter((item) => Number(item.status) === BOOKING_STATUS.PENDING).map((item) => item.schedule_id)
@@ -1221,6 +1232,30 @@ async function getProfileViewData(event) {
   }
 }
 
+function buildBookedMembers(scheduleId, bookings, userMap) {
+  return (bookings || [])
+    .filter((b) => b.schedule_id === scheduleId && ![BOOKING_STATUS.CLIENT_CANCELLED, BOOKING_STATUS.COACH_CANCELLED].includes(Number(b.status)))
+    .map((b) => {
+      const u = userMap.get(b.user_id)
+      const st = Number(b.status)
+      return {
+        bookingId: b._id,
+        userId: b.user_id,
+        name: (u && (u.real_name || u.phone)) || '学员',
+        phone: (u && u.phone) || '',
+        status: st,
+        statusLabel: st === BOOKING_STATUS.WRITTEN_OFF ? '已核销' : (st === BOOKING_STATUS.ABSENT ? '已缺席' : '待核销'),
+      }
+    })
+}
+
+function summarizeBookedMembers(members) {
+  if (!members || !members.length) return ''
+  if (members.length === 1) return members[0].name
+  if (members.length <= 3) return members.map((m) => m.name).join('、')
+  return members.slice(0, 2).map((m) => m.name).join('、') + ' …'
+}
+
 async function getWorkspaceViewData(event) {
   const payload = event.payload || {}
   if (!payload.storeId || !payload.coachId) {
@@ -1228,12 +1263,14 @@ async function getWorkspaceViewData(event) {
   }
 
   try {
-    const [schedules, bookings, storeRes] = await Promise.all([
+    const [schedules, bookings, users, storeRes] = await Promise.all([
       listCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false, store_id: payload.storeId, coach_id: payload.coachId }),
-      listCollection(COLLECTIONS.BOOKING, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.BOOKING, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.USER, { is_deleted: false }),
       getDocById(COLLECTIONS.STORE, payload.storeId),
     ])
     const currentStore = buildStoreView(storeRes.data)
+    const userMap = new Map(users.map((u) => [u._id, u]))
 
     const todayClasses = schedules
       .filter((item) => !item.manual_only)
@@ -1242,11 +1279,15 @@ async function getWorkspaceViewData(event) {
       .sort((left, right) => String(left.start_time).localeCompare(String(right.start_time)))
       .map((item) => {
         const roster = bookings.filter((booking) => booking.schedule_id === item._id)
+        const bookedMembers = buildBookedMembers(item._id, bookings, userMap)
         return {
           id: item._id,
           title: item.title,
+          type: mapAssetTypeToPageType(item.class_type),
           timeRange: formatTimeRange(item.start_time, item.end_time),
-          bookedCount: roster.filter((booking) => ![BOOKING_STATUS.CLIENT_CANCELLED, BOOKING_STATUS.COACH_CANCELLED].includes(Number(booking.status))).length,
+          bookedCount: bookedMembers.length,
+          bookedMembers,
+          bookedSummary: summarizeBookedMembers(bookedMembers),
           capacity: Number(item.max_capacity || 0),
           venue: (currentStore && currentStore.name) || item.store_name || item.venue || '',
           checkedCount: roster.filter((booking) => Number(booking.status) === BOOKING_STATUS.WRITTEN_OFF).length,
@@ -1266,6 +1307,66 @@ async function getWorkspaceViewData(event) {
     })
   } catch (error) {
     return buildFail('读取工作台失败：' + (error.errMsg || error.message || error), 'WORKSPACE_VIEW_ERROR')
+  }
+}
+
+async function getCoachBookingsViewData(event) {
+  const payload = event.payload || {}
+  const coachId = payload.coachId || (event.operator && event.operator._id)
+  if (!coachId) {
+    return buildFail('请先确认教练身份', 'INVALID_COACH_BOOKINGS_VIEW_PAYLOAD')
+  }
+  try {
+    const [schedules, bookings, users, stores] = await Promise.all([
+      listAllCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false, coach_id: coachId }),
+      listAllCollection(COLLECTIONS.BOOKING, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.USER, { is_deleted: false }),
+      listCollection(COLLECTIONS.STORE, { is_deleted: false }),
+    ])
+    const userMap = new Map(users.map((u) => [u._id, u]))
+    const storeMap = new Map(stores.map((s) => [s._id, s]))
+    const today = businessDate()
+    const classes = schedules
+      .filter((item) => !item.manual_only && Number(item.status) !== SCHEDULE_STATUS.COACH_CANCELLED)
+      .filter((item) => !(item.direct_private && Number(item.booked_count || 0) === 0))
+      .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
+      .map((item) => {
+        const bookedMembers = buildBookedMembers(item._id, bookings, userMap)
+        const fullDate = String(item.start_time || '').slice(0, 10)
+        return {
+          id: item._id,
+          title: item.title,
+          type: mapAssetTypeToPageType(item.class_type),
+          isDirectPrivate: Boolean(item.direct_private),
+          fullDate,
+          dateLabel: formatDateLabel(item.start_time),
+          weekLabel: getWeekdayLabelByDateTime(item.start_time),
+          startTime: formatTimeText(item.start_time),
+          endTime: formatTimeText(item.end_time),
+          timeRange: formatTimeRange(item.start_time, item.end_time),
+          storeId: item.store_id,
+          storeName: (storeMap.get(item.store_id) && storeMap.get(item.store_id).name) || item.store_name || item.venue || '',
+          capacity: Number(item.max_capacity || 0),
+          bookedCount: bookedMembers.length,
+          bookedMembers,
+          bookedSummary: summarizeBookedMembers(bookedMembers),
+          pendingCount: bookedMembers.filter((m) => m.status === BOOKING_STATUS.PENDING).length,
+          isUpcoming: fullDate >= today,
+        }
+      })
+      .filter((item) => item.isUpcoming || item.bookedCount > 0)
+
+    return buildSuccess({
+      todayDate: today,
+      classes,
+      summary: {
+        upcomingCount: classes.filter((c) => c.isUpcoming).length,
+        privateCount: classes.filter((c) => c.isUpcoming && c.type === 'private').length,
+        groupCount: classes.filter((c) => c.isUpcoming && c.type === 'group').length,
+      },
+    })
+  } catch (error) {
+    return buildFail('读取课程预约失败：' + (error.errMsg || error.message || error), 'COACH_BOOKINGS_VIEW_ERROR')
   }
 }
 
@@ -1395,11 +1496,19 @@ async function getAdminDashboardData(event) {
   }
 }
 
-async function getAdminUserManageData() {
+async function getAdminUserManageData(event) {
+  const payload = (event && event.payload) || {}
+  const paged = payload.offset !== undefined || payload.limit !== undefined
+  const offset = Math.max(0, Number(payload.offset || 0) || 0)
+  const limit = Math.min(50, Math.max(1, Number(payload.limit || 20) || 20))
+  const keyword = String(payload.keyword || '').trim().toLowerCase()
+  const roleFilter = String(payload.roleFilter || 'all')
+  const statusFilter = String(payload.statusFilter || 'all')
   try {
     const operator = await ensureAdminOperator()
+    const isDeletedView = statusFilter === 'deleted'
     const [users, stores, assets] = await Promise.all([
-      listAllCollection(COLLECTIONS.USER, { is_deleted: false }, {
+      listAllCollection(COLLECTIONS.USER, { is_deleted: isDeletedView }, {
         orderByField: 'updated_at',
         orderDirection: 'desc',
       }),
@@ -1412,7 +1521,7 @@ async function getAdminUserManageData() {
     const storeMap = new Map(stores.map((item) => [item._id, item]))
     const assetMap = new Map()
     assets.forEach((asset) => { const list = assetMap.get(asset.user_id) || []; list.push(asset); assetMap.set(asset.user_id, list) })
-    const safeUsers = users
+    const allUsers = users
       .slice()
       .sort((left, right) => {
         const roleDiff = Number(right.role || 0) - Number(left.role || 0)
@@ -1421,12 +1530,37 @@ async function getAdminUserManageData() {
         }
         return String(left.real_name || left.phone || left._id).localeCompare(String(right.real_name || right.phone || right._id), 'zh-CN')
       })
-      .map((item) => ({ ...buildAdminUserManageItem(item, storeMap), assets: buildAssetView(assetMap.get(item._id) || []) }))
+      .map((item) => ({
+        ...buildAdminUserManageItem(item, storeMap),
+        isDeleted: Boolean(item.is_deleted),
+        statusLabel: item.is_deleted ? '已删除' : (Number(item.status) === 1 ? '正常' : '已停用'),
+        assets: buildAssetView(assetMap.get(item._id) || []),
+      }))
+
+    const roleCounts = {
+      all: allUsers.length,
+      client: allUsers.filter((u) => { const r = Array.isArray(u.roles) ? u.roles : []; return !r.includes('coach') && !r.includes('admin') && Number(u.role) === 1 }).length,
+      coach: allUsers.filter((u) => (Array.isArray(u.roles) && u.roles.includes('coach')) || Number(u.role) === 2).length,
+      admin: allUsers.filter((u) => (Array.isArray(u.roles) && u.roles.includes('admin')) || Number(u.role) === 3).length,
+    }
+
+    const filtered = !paged ? allUsers : allUsers.filter((u) => {
+      const roles = Array.isArray(u.roles) && u.roles.length ? u.roles : (Number(u.role) === 3 ? ['client', 'admin'] : Number(u.role) === 2 ? ['client', 'coach'] : ['client'])
+      const roleMatched = roleFilter === 'all' || (roleFilter === '1' ? !roles.includes('coach') && !roles.includes('admin') : roleFilter === '2' ? roles.includes('coach') : roleFilter === '3' ? roles.includes('admin') : String(u.role) === roleFilter)
+      const statusMatched = isDeletedView || statusFilter === 'all' || String(u.status) === statusFilter
+      const keywordMatched = !keyword || String(u.name || '').toLowerCase().includes(keyword) || String(u.phone || '').toLowerCase().includes(keyword) || String(u.homeStoreName || '').toLowerCase().includes(keyword)
+      return roleMatched && statusMatched && keywordMatched
+    })
+    const safeUsers = paged ? filtered.slice(offset, offset + limit) : filtered
 
     return buildSuccess({
       currentUserId: operator._id,
       roleOptions: buildRoleOptions(),
       users: safeUsers,
+      total: filtered.length,
+      roleCounts,
+      nextOffset: offset + safeUsers.length,
+      hasMore: paged ? offset + safeUsers.length < filtered.length : false,
       stores: stores.filter((store) => Number(store.status) === 1).map(buildStoreView),
     })
   } catch (error) {
@@ -1472,6 +1606,183 @@ async function getAdminUserAssets(event) {
       note: '同类型套餐的课时合并使用，下方派发记录展示原套餐和增加课时。' })
   } catch (error) {
     return buildFail(error.errMsg || error.message, 'ADMIN_USER_ASSETS_ERROR')
+  }
+}
+
+async function getUserCourseRecords(event) {
+  const payload = event.payload || {}
+  const filter = payload.filter || 'all'
+  const offset = Math.max(0, Number(payload.offset || 0) || 0)
+  const limit = Math.min(50, Math.max(1, Number(payload.limit || 20) || 20))
+  if (!['all', 'completed', 'pending', 'cancelled', 'distribute'].includes(filter)) {
+    return buildFail('筛选条件无效，请重新选择', 'INVALID_COURSE_RECORD_FILTER')
+  }
+  const targetUserId = String(payload.targetUserId || '').trim() || event.operator._id
+  if (targetUserId !== event.operator._id && !isAdmin(event.operator)) {
+    return buildFail('仅管理员可查看其他人员的课程使用记录', 'COURSE_RECORDS_FORBIDDEN')
+  }
+  try {
+    const user = (await getDocById(COLLECTIONS.USER, targetUserId)).data
+    if (!user || user.is_deleted) return buildFail('人员档案已不存在', 'TARGET_USER_NOT_FOUND')
+    const [assets, bookings, logs, schedules, stores, users, packages] = await Promise.all([
+      listAllCollection(COLLECTIONS.USER_ASSET, { user_id: user._id, is_deleted: false }),
+      listAllCollection(COLLECTIONS.BOOKING, { user_id: user._id, is_deleted: false }),
+      listAllCollection(COLLECTIONS.USER_ASSET_LOG, { user_id: user._id, is_deleted: false }),
+      listAllCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.STORE, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.USER, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.PACKAGE, { is_deleted: false }),
+    ])
+    const scheduleMap = new Map(schedules.map((item) => [item._id, item]))
+    const storeMap = new Map(stores.map((item) => [item._id, item]))
+    const userMap = new Map(users.map((item) => [item._id, item]))
+    const packageMap = new Map(packages.map((item) => [item._id, item]))
+
+    let groupUsed = 0
+    let privateUsed = 0
+    const bookingRecords = bookings.map((item) => {
+      const schedule = scheduleMap.get(item.schedule_id)
+      const status = Number(item.status)
+      const classType = schedule ? Number(schedule.class_type) : ASSET_TYPE.GROUP
+      const type = mapAssetTypeToPageType(classType)
+      if (status === BOOKING_STATUS.WRITTEN_OFF) {
+        if (classType === ASSET_TYPE.PRIVATE) privateUsed += 1
+        else groupUsed += 1
+      }
+      const category = status === BOOKING_STATUS.WRITTEN_OFF ? 'completed' : status === BOOKING_STATUS.PENDING ? 'pending' : 'cancelled'
+      const rawTime = item.training_time || (schedule && schedule.start_time) || item.writeoff_time || item.created_at
+      const fullDate = businessDate(rawTime)
+      const timeRange = schedule
+        ? (schedule.manual_only ? String(schedule.start_time || '').slice(11, 16) : formatTimeRange(schedule.start_time, schedule.end_time))
+        : formatTimeText(rawTime)
+      const isCancelled = [BOOKING_STATUS.CLIENT_CANCELLED, BOOKING_STATUS.COACH_CANCELLED].includes(status)
+      const statusLabel = Number(schedule && schedule.status) === SCHEDULE_STATUS.COACH_CANCELLED && status === BOOKING_STATUS.PENDING
+        ? '场馆取消，退课处理中'
+        : mapBookingStatusToLabel(status)
+      const statusTone = status === BOOKING_STATUS.WRITTEN_OFF ? 'success' : status === BOOKING_STATUS.PENDING ? 'warning' : 'muted'
+      const unlimited = item.charge_mode === 'unlimited'
+      const deltaText = unlimited ? '无限次' : isCancelled ? '已退回' : '-1 次'
+      const deltaTone = unlimited ? 'neutral' : isCancelled ? 'positive' : 'negative'
+      const coach = schedule && schedule.coach_id ? userMap.get(schedule.coach_id) : null
+      const store = schedule && schedule.store_id ? storeMap.get(schedule.store_id) : null
+      const operator = item.writeoff_operator_id ? userMap.get(item.writeoff_operator_id) : null
+      const sortTime = parseBusinessTime(rawTime) || bookingCreatedTime(item.created_at) || 0
+      return {
+        id: 'booking_' + item._id,
+        category,
+        type,
+        typeLabel: classType === ASSET_TYPE.PRIVATE ? '私教' : '团课',
+        title: schedule ? schedule.title : '训练记录',
+        statusLabel,
+        statusTone,
+        sourceLabel: item.source === 'manual' ? '人工核销' : '预约上课',
+        deltaText,
+        deltaTone,
+        fullDate,
+        timeRange,
+        coachName: coach ? (coach.real_name || coach.phone || '') : '',
+        storeName: store ? (store.name || '') : '',
+        operatorName: operator ? (operator.real_name || operator.phone || '') : '',
+        remark: item.manual_remark || item.cancel_reason || (schedule && schedule.cancel_reason) || '',
+        sortTime,
+      }
+    })
+
+    const logRecords = logs
+      .filter((log) => [OPERATE_TYPE.COACH_DISTRIBUTE, OPERATE_TYPE.SYSTEM_VOID].includes(Number(log.operate_type)))
+      .map((log) => {
+        const isDistribute = Number(log.operate_type) === OPERATE_TYPE.COACH_DISTRIBUTE
+        const pkg = packageMap.get(log.ref_biz_id)
+        const assetType = Number(log.asset_type || (pkg && pkg.asset_type) || ASSET_TYPE.GROUP)
+        const type = mapAssetTypeToPageType(assetType)
+        const store = log.store_id ? storeMap.get(log.store_id) : null
+        const operator = log.operator_id ? userMap.get(log.operator_id) : null
+        const amount = Number(log.amount || 0)
+        const unlimited = log.usage_mode === 'unlimited'
+        const fullDate = businessDate(log.created_at)
+        const timeRange = formatTimeText(log.created_at)
+        const validityText = log.start_date && log.expiry_date
+          ? (log.start_date + ' 至 ' + log.expiry_date)
+          : (log.expiry_date ? '有效期至 ' + log.expiry_date : '')
+        const sortTime = parseBusinessTime(log.created_at) || bookingCreatedTime(log.created_at) || 0
+        if (isDistribute) {
+          return {
+            id: 'log_' + log._id,
+            category: 'distribute',
+            type,
+            typeLabel: assetType === ASSET_TYPE.PRIVATE ? '私教' : '团课',
+            title: log.package_name || (pkg && pkg.name) || '权益派发',
+            statusLabel: log.reversed ? '已撤销' : '权益派发',
+            statusTone: log.reversed ? 'muted' : 'success',
+            sourceLabel: log.pay_type || '权益派发',
+            deltaText: unlimited ? '无限次' : ('+' + amount + ' 次'),
+            deltaTone: log.reversed ? 'neutral' : 'positive',
+            fullDate,
+            timeRange,
+            coachName: '',
+            storeName: store ? (store.name || '') : '',
+            operatorName: operator ? (operator.real_name || operator.phone || '') : '',
+            remark: validityText || (log.remark || ''),
+            sortTime,
+          }
+        }
+        return {
+          id: 'log_' + log._id,
+          category: 'distribute',
+          type,
+          typeLabel: assetType === ASSET_TYPE.PRIVATE ? '私教' : '团课',
+          title: '操作纠错',
+          statusLabel: '已撤销',
+          statusTone: 'muted',
+          sourceLabel: '操作纠错',
+          deltaText: amount > 0 ? ('+' + amount + ' 次') : (amount < 0 ? (amount + ' 次') : '已撤销'),
+          deltaTone: amount > 0 ? 'positive' : 'neutral',
+          fullDate,
+          timeRange,
+          coachName: '',
+          storeName: store ? (store.name || '') : '',
+          operatorName: operator ? (operator.real_name || operator.phone || '') : '',
+          remark: log.remark || '',
+          sortTime,
+        }
+      })
+
+    const allRecords = bookingRecords.concat(logRecords).sort((left, right) => {
+      if (right.sortTime !== left.sortTime) return right.sortTime - left.sortTime
+      return String(right.id).localeCompare(String(left.id))
+    })
+    const summary = {
+      all: allRecords.length,
+      completed: allRecords.filter((item) => item.category === 'completed').length,
+      pending: allRecords.filter((item) => item.category === 'pending').length,
+      cancelled: allRecords.filter((item) => item.category === 'cancelled').length,
+      distribute: allRecords.filter((item) => item.category === 'distribute').length,
+      groupUsed,
+      privateUsed,
+    }
+    const filtered = filter === 'all' ? allRecords : allRecords.filter((item) => item.category === filter)
+    const records = filtered.slice(offset, offset + limit)
+    const userItem = buildAdminUserManageItem(user, storeMap)
+    return buildSuccess({
+      isSelf: targetUserId === event.operator._id,
+      user: {
+        id: userItem.id,
+        name: userItem.name,
+        phone: userItem.phone,
+        homeStoreName: userItem.homeStoreName,
+        roleLabel: userItem.roleLabel,
+        status: userItem.status,
+      },
+      assets: buildAssetView(assets),
+      summary,
+      filter,
+      total: filtered.length,
+      nextOffset: offset + records.length,
+      hasMore: offset + records.length < filtered.length,
+      records,
+    })
+  } catch (error) {
+    return buildFail(error.errMsg || error.message || '课程使用记录暂时无法读取，请稍后重试', 'COURSE_RECORDS_ERROR')
   }
 }
 
@@ -1731,7 +2042,7 @@ async function createUser(event) {
           const store = (await getDocById(COLLECTIONS.STORE, current.home_store_id, transaction)).data
           return { user: buildAdminUserManageItem(current, new Map(store ? [[store._id, store]] : [])), repeated: true }
         }
-        throw Object.assign(new Error('该手机号已建档，请在人员列表查找'), { code: 'DUPLICATE_USER_PHONE' })
+        throw Object.assign(new Error(current.is_deleted ? '该手机号曾被删除，请在人员列表“已删除”中恢复' : '该手机号已建档，请在人员列表查找'), { code: 'DUPLICATE_USER_PHONE' })
       }
       const store = (await getDocById(COLLECTIONS.STORE, payload.storeId, transaction)).data
       if (!store || store.is_deleted || Number(store.status) !== 1) {
@@ -1754,18 +2065,19 @@ async function createUser(event) {
 
 async function updateUserRole(event) {
   const payload = event.payload || {}
-  const nextRole = Number(payload.nextRole)
+  const nextRoles = parseNextRoles(payload)
 
   if (!payload.targetUserId) {
     return buildFail('请选择要调整权限的人员', 'INVALID_UPDATE_USER_ROLE_PAYLOAD')
   }
-  if (!ROLE_VALUE_MAP[nextRole]) {
+  if (!nextRoles) {
     return buildFail('请选择有效的身份权限', 'INVALID_UPDATE_USER_ROLE_PAYLOAD')
   }
+  const nextRole = legacyRoleNumber(nextRoles)
 
   try {
     const operator = await ensureAdminOperator()
-    if (payload.targetUserId === operator._id && nextRole !== 3) {
+    if (payload.targetUserId === operator._id && !nextRoles.includes('admin')) {
       return buildFail('当前登录管理员不能在此页取消自己的管理员权限', 'ADMIN_SELF_ROLE_LOCKED')
     }
 
@@ -1775,7 +2087,7 @@ async function updateUserRole(event) {
       return buildFail('目标用户不存在', 'TARGET_USER_NOT_FOUND')
     }
 
-    if (Number(targetUser.role || 1) === nextRole) {
+    if (sameRoles(targetUser, nextRoles)) {
       const stores = await listCollection(COLLECTIONS.STORE, { is_deleted: false })
       const storeMap = new Map(stores.map((item) => [item._id, item]))
       return buildSuccess({
@@ -1787,12 +2099,14 @@ async function updateUserRole(event) {
     await db.collection(COLLECTIONS.USER).doc(payload.targetUserId).update({
       data: {
         role: nextRole,
+        roles: nextRoles,
         updated_at: db.serverDate(),
       },
     })
 
     const updatedUser = Object.assign({}, targetUser, {
       role: nextRole,
+      roles: nextRoles,
       updated_at: new Date().toISOString(),
     })
     const stores = await listCollection(COLLECTIONS.STORE, { is_deleted: false })
@@ -1804,6 +2118,116 @@ async function updateUserRole(event) {
     })
   } catch (error) {
     return buildFail('更新人员权限失败：' + (error.errMsg || error.message || error), 'UPDATE_USER_ROLE_ERROR')
+  }
+}
+
+async function updateUserStatus(event) {
+  const payload = event.payload || {}
+  const nextStatus = Number(payload.nextStatus)
+
+  if (!payload.targetUserId) {
+    return buildFail('请选择要操作的人员', 'INVALID_UPDATE_USER_STATUS_PAYLOAD')
+  }
+  if (![0, 1].includes(nextStatus)) {
+    return buildFail('请选择有效的账号状态', 'INVALID_UPDATE_USER_STATUS_PAYLOAD')
+  }
+
+  try {
+    const operator = await ensureAdminOperator()
+    if (payload.targetUserId === operator._id && nextStatus === 0) {
+      return buildFail('当前登录管理员不能停用自己的账号', 'ADMIN_SELF_STATUS_LOCKED')
+    }
+
+    const userRes = await getDocById(COLLECTIONS.USER, payload.targetUserId)
+    const targetUser = userRes.data
+    if (!targetUser || targetUser.is_deleted) {
+      return buildFail('目标用户不存在', 'TARGET_USER_NOT_FOUND')
+    }
+
+    const stores = await listCollection(COLLECTIONS.STORE, { is_deleted: false })
+    const storeMap = new Map(stores.map((item) => [item._id, item]))
+
+    if (Number(targetUser.status) === nextStatus) {
+      return buildSuccess({ changed: false, user: buildAdminUserManageItem(targetUser, storeMap) })
+    }
+
+    await db.collection(COLLECTIONS.USER).doc(payload.targetUserId).update({
+      data: {
+        status: nextStatus,
+        updated_at: db.serverDate(),
+      },
+    })
+
+    const updatedUser = Object.assign({}, targetUser, {
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    })
+
+    return buildSuccess({
+      changed: true,
+      user: buildAdminUserManageItem(updatedUser, storeMap),
+    })
+  } catch (error) {
+    return buildFail('更新账号状态失败：' + (error.errMsg || error.message || error), 'UPDATE_USER_STATUS_ERROR')
+  }
+}
+
+async function deleteUser(event) {
+  const payload = event.payload || {}
+  if (!payload.targetUserId) {
+    return buildFail('请选择要删除的人员', 'INVALID_DELETE_USER_PAYLOAD')
+  }
+  try {
+    const operator = await ensureAdminOperator()
+    if (payload.targetUserId === operator._id) {
+      return buildFail('当前登录管理员不能删除自己的账号', 'ADMIN_SELF_DELETE_LOCKED')
+    }
+    const userRes = await getDocById(COLLECTIONS.USER, payload.targetUserId)
+    const targetUser = userRes.data
+    if (!targetUser || targetUser.is_deleted) {
+      return buildFail('目标用户不存在', 'TARGET_USER_NOT_FOUND')
+    }
+    await db.collection(COLLECTIONS.USER).doc(payload.targetUserId).update({
+      data: {
+        is_deleted: true,
+        status: 0,
+        openid: '',
+        updated_at: db.serverDate(),
+      },
+    })
+    return buildSuccess({ deleted: true, userId: payload.targetUserId })
+  } catch (error) {
+    return buildFail('删除账号失败：' + (error.errMsg || error.message || error), 'DELETE_USER_ERROR')
+  }
+}
+
+async function restoreUser(event) {
+  const payload = event.payload || {}
+  if (!payload.targetUserId) {
+    return buildFail('请选择要恢复的人员', 'INVALID_RESTORE_USER_PAYLOAD')
+  }
+  try {
+    await ensureAdminOperator()
+    const targetRes = await getDocById(COLLECTIONS.USER, payload.targetUserId)
+    const targetUser = targetRes.data
+    if (!targetUser) {
+      return buildFail('未找到对应人员记录', 'TARGET_USER_NOT_FOUND')
+    }
+    await db.collection(COLLECTIONS.USER).doc(payload.targetUserId).update({
+      data: {
+        is_deleted: false,
+        status: 1,
+        updated_at: db.serverDate(),
+      },
+    })
+    const stores = await listCollection(COLLECTIONS.STORE, { is_deleted: false })
+    const storeMap = new Map(stores.map((item) => [item._id, item]))
+    return buildSuccess({
+      restored: true,
+      user: buildAdminUserManageItem({ ...targetUser, is_deleted: false, status: 1 }, storeMap),
+    })
+  } catch (error) {
+    return buildFail('恢复账号失败：' + (error.errMsg || error.message || error), 'RESTORE_USER_ERROR')
   }
 }
 
@@ -1858,7 +2282,8 @@ async function createPackage(event) {
   const lessons = unlimited ? 0 : Number(payload.lessons)
   const price = Number(payload.price)
   const nextStatus = Number(payload.status)
-  const validDays = payload.validDays === undefined ? (packageType === 'group' ? 180 : 365) : Number(payload.validDays)
+  const hasValidDays = payload.validDays !== undefined && payload.validDays !== null && payload.validDays !== ''
+  const validDays = hasValidDays ? Number(payload.validDays) : 0
 
   if (!packageName || packageName.length > 60) {
     return buildFail('套餐名称不能为空', 'INVALID_CREATE_PACKAGE_PAYLOAD')
@@ -1875,7 +2300,7 @@ async function createPackage(event) {
   if (![0, 1].includes(nextStatus)) {
     return buildFail('请选择有效的启用状态', 'INVALID_CREATE_PACKAGE_PAYLOAD')
   }
-  if (!Number.isInteger(validDays) || validDays < 1 || validDays > 3650) return buildFail('有效期须为 1 至 3650 天', 'INVALID_CREATE_PACKAGE_PAYLOAD')
+  if (hasValidDays && (!Number.isInteger(validDays) || validDays < 1 || validDays > 3650)) return buildFail('有效期须为 1 至 3650 天', 'INVALID_CREATE_PACKAGE_PAYLOAD')
 
   try {
     await ensureAdminOperator()
@@ -2016,38 +2441,46 @@ async function getCoachScheduleViewData(event) {
   }
 
   try {
-    const [schedules, stores] = await Promise.all([
+    const [schedules, bookings, users, stores] = await Promise.all([
       listAllCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false, store_id: payload.storeId }),
+      listAllCollection(COLLECTIONS.BOOKING, { is_deleted: false }),
+      listAllCollection(COLLECTIONS.USER, { is_deleted: false }),
       listCollection(COLLECTIONS.STORE, { is_deleted: false, status: 1 }),
     ])
     const storeMap = new Map(stores.map((item) => [item._id, item]))
+    const userMap = new Map(users.map((item) => [item._id, item]))
 
     return buildSuccess({
       currentStore: buildStoreView(stores.find((item) => item._id === payload.storeId)),
       stores: stores.map((item) => buildStoreView(item)),
       plans: schedules
         .filter((item) => !item.manual_only)
-        .filter((item) => (Number(event.operator.role) === 3 && payload.allCoaches === true) || !payload.coachId || item.coach_id === payload.coachId)
+        .filter((item) => (isAdmin(event.operator) && payload.allCoaches === true) || !payload.coachId || item.coach_id === payload.coachId)
         .sort((left, right) => String(left.start_time).localeCompare(String(right.start_time)))
-        .map((item) => ({
-          id: item._id,
-          weekLabel: getWeekdayLabelByDateTime(item.start_time),
-          dateLabel: formatDateLabel(item.start_time),
-          timeRange: formatTimeRange(item.start_time, item.end_time),
-          title: item.title,
-          type: mapAssetTypeToPageType(item.class_type),
-          storeId: item.store_id,
-          storeName: storeMap.get(item.store_id)?.name || item.store_name || '',
-          venue: getScheduleVenueName(item, storeMap),
-          repeatWeekly: Boolean(item.repeat_weekly),
-          fullDate: String(item.start_time).slice(0, 10),
-          startTime: formatTimeText(item.start_time),
-          endTime: formatTimeText(item.end_time),
-          capacity: Number(item.max_capacity || 0),
-          bookedCount: Number(item.booked_count || 0),
-          status: Number(item.status) === SCHEDULE_STATUS.COACH_CANCELLED ? '已取消' : '已发布',
-          coachId: item.coach_id, cancelRemaining: (item.cancel_pending_ids || []).length,
-        })),
+        .map((item) => {
+          const bookedMembers = buildBookedMembers(item._id, bookings, userMap)
+          return {
+            id: item._id,
+            weekLabel: getWeekdayLabelByDateTime(item.start_time),
+            dateLabel: formatDateLabel(item.start_time),
+            timeRange: formatTimeRange(item.start_time, item.end_time),
+            title: item.title,
+            type: mapAssetTypeToPageType(item.class_type),
+            storeId: item.store_id,
+            storeName: storeMap.get(item.store_id)?.name || item.store_name || '',
+            venue: getScheduleVenueName(item, storeMap),
+            repeatWeekly: Boolean(item.repeat_weekly),
+            fullDate: String(item.start_time).slice(0, 10),
+            startTime: formatTimeText(item.start_time),
+            endTime: formatTimeText(item.end_time),
+            capacity: Number(item.max_capacity || 0),
+            bookedCount: Number(item.booked_count || 0),
+            bookedMembers,
+            bookedSummary: summarizeBookedMembers(bookedMembers),
+            status: Number(item.status) === SCHEDULE_STATUS.COACH_CANCELLED ? '已取消' : '已发布',
+            coachId: item.coach_id, cancelRemaining: (item.cancel_pending_ids || []).length,
+          }
+        }),
     })
   } catch (error) {
     return buildFail('读取排课管理页失败：' + (error.errMsg || error.message || error), 'COACH_SCHEDULE_VIEW_ERROR')
@@ -2239,8 +2672,12 @@ async function createAssetDistribution(event) {
     const assetDocId = buildAssetDocId(payload.userId, packageData.asset_type)
     const unlimited = packageData.usage_mode === 'unlimited'
     const lessonCount = unlimited ? 0 : Number(packageData.course_count)
+    const startDate = payload.startDate || businessDate()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || businessDate(startDate + ' 00:00:00') !== startDate) {
+      return buildFail('请选择有效的开始日期', 'INVALID_EXPIRY_DATE')
+    }
     const expiryDate = payload.expiryDate || businessDate(Date.now() + Number(packageData.valid_days || 365) * 86400000)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || businessDate(expiryDate + ' 00:00:00') !== expiryDate || expiryDate < businessDate()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate) || businessDate(expiryDate + ' 00:00:00') !== expiryDate || expiryDate < businessDate() || expiryDate < startDate) {
       return buildFail('请选择有效的权益到期日期', 'INVALID_EXPIRY_DATE')
     }
     if (!Number.isFinite(Number(payload.offlineAmount)) || Number(payload.offlineAmount) < 0) {
@@ -2249,19 +2686,21 @@ async function createAssetDistribution(event) {
 
     if (payload.requestId && !/^[\w-]{10,100}$/.test(payload.requestId)) return buildFail('请求内容已变化，请刷新后重试', 'INVALID_DISTRIBUTION_REQUEST')
     const distributionId = 'distribution_' + (payload.requestId ? crypto.createHash('sha256').update(event.operator._id + ':' + payload.requestId).digest('hex') : crypto.randomBytes(16).toString('hex'))
-    const fingerprint = JSON.stringify([payload.userId,payload.packageId,expiryDate,normalizeAmount(payload.offlineAmount),payload.payType,payload.remark||'',storeId])
+    const fingerprint = JSON.stringify([payload.userId,payload.packageId,startDate,expiryDate,normalizeAmount(payload.offlineAmount),payload.payType,payload.remark||'',storeId])
     const transactionResult = await runBusinessTransaction(async (transaction) => {
       const receipt = (await getDocById(COLLECTIONS.USER_ASSET_LOG, distributionId, transaction)).data
       if (receipt) {
         if (receipt.request_fingerprint !== fingerprint) throw new Error('请求内容已变化，请刷新后重试')
-        return { assetDocId, lessonCount, unlimited, expiryDate: receipt.usage_mode === 'unlimited' ? receipt.after_asset.unlimited_expiry_date : receipt.after_asset.expiry_date, repeated: true }
+        return { assetDocId, lessonCount, unlimited, startDate: receipt.start_date || startDate, expiryDate: receipt.usage_mode === 'unlimited' ? receipt.after_asset.unlimited_expiry_date : receipt.after_asset.expiry_date, repeated: true }
       }
       const assetData = (await getDocById(COLLECTIONS.USER_ASSET, assetDocId, transaction)).data
 
-      const beforeAsset = { unlimited_start_date: assetData && assetData.unlimited_start_date || '', unlimited_expiry_date: assetData && assetData.unlimited_expiry_date || '', unlimited_usage_version: Number(assetData && assetData.unlimited_usage_version || 0), balance: Number(assetData && assetData.balance || 0), total_earned: Number(assetData && assetData.total_earned || 0), expiry_date: assetData && assetData.expiry_date || '', is_deleted: Boolean(assetData && assetData.is_deleted), exists: Boolean(assetData) }
+      const beforeAsset = { start_date: assetData && assetData.start_date || '', unlimited_start_date: assetData && assetData.unlimited_start_date || '', unlimited_expiry_date: assetData && assetData.unlimited_expiry_date || '', unlimited_usage_version: Number(assetData && assetData.unlimited_usage_version || 0), balance: Number(assetData && assetData.balance || 0), total_earned: Number(assetData && assetData.total_earned || 0), expiry_date: assetData && assetData.expiry_date || '', is_deleted: Boolean(assetData && assetData.is_deleted), exists: Boolean(assetData) }
       beforeAsset.count_generation = assetData && assetData.count_generation || ''
       const balanceReset = !unlimited && Boolean(assetData && (assetData.is_deleted || (assetData.expiry_date && assetData.expiry_date < businessDate())))
-      const afterAsset = { balance: !assetData || balanceReset ? lessonCount : beforeAsset.balance + lessonCount, total_earned: beforeAsset.total_earned + lessonCount, expiry_date: unlimited ? beforeAsset.expiry_date : beforeAsset.expiry_date > expiryDate ? beforeAsset.expiry_date : expiryDate, unlimited_start_date: unlimited ? (unlimitedAt(assetData) ? beforeAsset.unlimited_start_date : businessDate()) : beforeAsset.unlimited_start_date, unlimited_expiry_date: unlimited ? (beforeAsset.unlimited_expiry_date > expiryDate ? beforeAsset.unlimited_expiry_date : expiryDate) : beforeAsset.unlimited_expiry_date, unlimited_usage_version: beforeAsset.unlimited_usage_version, is_deleted: false, exists: true }
+      const nextCountStart = !assetData || balanceReset || beforeAsset.balance <= 0 ? startDate : (beforeAsset.start_date && beforeAsset.start_date < startDate ? beforeAsset.start_date : startDate)
+      const nextUnlimitedStart = unlimitedAt(assetData) ? (beforeAsset.unlimited_start_date && beforeAsset.unlimited_start_date < startDate ? beforeAsset.unlimited_start_date : startDate) : startDate
+      const afterAsset = { balance: !assetData || balanceReset ? lessonCount : beforeAsset.balance + lessonCount, total_earned: beforeAsset.total_earned + lessonCount, start_date: unlimited ? beforeAsset.start_date : nextCountStart, expiry_date: unlimited ? beforeAsset.expiry_date : beforeAsset.expiry_date > expiryDate ? beforeAsset.expiry_date : expiryDate, unlimited_start_date: unlimited ? nextUnlimitedStart : beforeAsset.unlimited_start_date, unlimited_expiry_date: unlimited ? (beforeAsset.unlimited_expiry_date > expiryDate ? beforeAsset.unlimited_expiry_date : expiryDate) : beforeAsset.unlimited_expiry_date, unlimited_usage_version: beforeAsset.unlimited_usage_version, is_deleted: false, exists: true }
       afterAsset.count_generation = balanceReset ? distributionId : beforeAsset.count_generation
       if (!assetData) {
         await transaction.collection(COLLECTIONS.USER_ASSET).add({
@@ -2273,6 +2712,7 @@ async function createAssetDistribution(event) {
             count_generation: afterAsset.count_generation,
             last_distribution_id: distributionId,
             total_earned: lessonCount,
+            start_date: afterAsset.start_date,
             expiry_date: afterAsset.expiry_date, unlimited_start_date: afterAsset.unlimited_start_date, unlimited_expiry_date: afterAsset.unlimited_expiry_date, last_unlimited_distribution_id: unlimited ? distributionId : '', unlimited_usage_version: 0,
             created_at: db.serverDate(),
             updated_at: db.serverDate(),
@@ -2286,6 +2726,7 @@ async function createAssetDistribution(event) {
             count_generation: afterAsset.count_generation,
             last_distribution_id: distributionId,
             total_earned: _.inc(lessonCount),
+            start_date: afterAsset.start_date,
             expiry_date: afterAsset.expiry_date, unlimited_start_date: afterAsset.unlimited_start_date, unlimited_expiry_date: afterAsset.unlimited_expiry_date, ...(unlimited ? { last_unlimited_distribution_id: distributionId } : {}),
             updated_at: db.serverDate(),
             is_deleted: false,
@@ -2305,6 +2746,7 @@ async function createAssetDistribution(event) {
           operator_id: payload.operatorId,
           ref_biz_id: payload.packageId,
           package_name: packageData.name,
+          start_date: startDate,
           expiry_date: expiryDate,
           remark: payload.remark || ('线下收款 ' + payload.payType + ' ￥' + normalizeAmount(payload.offlineAmount)),
           offline_amount: normalizeAmount(payload.offlineAmount),
@@ -2320,6 +2762,7 @@ async function createAssetDistribution(event) {
       return {
         assetDocId,
         lessonCount, unlimited,
+        startDate: unlimited ? afterAsset.unlimited_start_date : afterAsset.start_date,
         expiryDate: unlimited ? afterAsset.unlimited_expiry_date : afterAsset.expiry_date,
       }
     })
@@ -2699,13 +3142,18 @@ async function ensureInviteCode(userId) {
 
 async function getPointsViewData(event) {
   try {
+    const payload = (event && event.payload) || {}
+    const offset = Math.max(0, Number(payload.offset || 0) || 0)
+    const limit = Math.min(50, Math.max(1, Number(payload.limit || 20) || 20))
     const userId = event.operator._id
     const inviteCode = await ensureInviteCode(userId)
     const user = (await getDocById(COLLECTIONS.USER, userId)).data
     requirePointUser(user)
-    const logs = (await db.collection(COLLECTIONS.POINT_LOG).where({ user_id: userId }).orderBy('created_at', 'desc').limit(50).get()).data
+    const rows = (await db.collection(COLLECTIONS.POINT_LOG).where({ user_id: userId }).orderBy('created_at', 'desc').skip(offset).limit(limit + 1).get()).data
+    const logs = rows.slice(0, limit)
     const titles = { INVITE:'邀请好友奖励', BIND:'填写邀请码奖励', CONSUMPTION:'好友消费返积分', REVERSAL:'消费撤销扣回积分', REDEEM:'礼品兑换', REDEEM_CANCEL:'兑换取消返还积分' }
     return buildSuccess({ balance: Number(user.point_balance || 0), inviteCode, bound: Boolean(user.invited_by), boundCode: user.bound_invite_code || '', reward: 0, rewardRate: (await pointsMall.rule()).rate,
+      nextOffset: offset + logs.length, hasMore: rows.length > limit,
       records: logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(log => ({ id: log._id, amount: log.amount, title: titles[log.reason] || '积分明细', dateLabel: businessDate(log.created_at) })) })
   } catch (error) { return buildFail(error.message || error.errMsg, 'POINTS_VIEW_ERROR') }
 }
@@ -2808,14 +3256,18 @@ exports.main = async (event = {}) => {
       return getProfileViewData(event)
     case 'getMyBookingRecords':
       return getMyBookingRecords(event)
+    case 'getUserCourseRecords':
+      return getUserCourseRecords(event)
     case 'getWorkspaceViewData':
       return getWorkspaceViewData(event)
+    case 'getCoachBookingsViewData':
+      return getCoachBookingsViewData(event)
     case 'getDistributeViewData':
       return getDistributeViewData(event)
     case 'getAdminDashboardData':
       return getAdminDashboardData(event)
     case 'getAdminUserManageData':
-      return getAdminUserManageData()
+      return getAdminUserManageData(event)
     case 'getAdminUserAssets':
       return getAdminUserAssets(event)
     case 'getAdminPackageManageData':
@@ -2838,6 +3290,12 @@ exports.main = async (event = {}) => {
       return getCoachScheduleViewData(event)
     case 'updateUserRole':
       return updateUserRole(event)
+    case 'updateUserStatus':
+      return updateUserStatus(event)
+    case 'deleteUser':
+      return deleteUser(event)
+    case 'restoreUser':
+      return restoreUser(event)
     case 'updateUserProfile':
       return updateUserProfile(event)
     case 'updatePackageStatus':

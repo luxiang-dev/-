@@ -1,6 +1,7 @@
 const crypto = require('crypto')
 const { parseBusinessTime, businessDate } = require('./request-policy')
 const { refundCount, refundPlan } = require('./entitlements')
+const { isCoach, isAdmin } = require('./roles')
 
 module.exports = function createAdjustments({ db, collections: C, getDocById, listAllCollection, runBusinessTransaction, lockReservationTimeline, reverseConsumption, buildSuccess, buildFail }) {
   const doc = async (name, id, database = db) => (await getDocById(name, id, database)).data
@@ -18,7 +19,7 @@ module.exports = function createAdjustments({ db, collections: C, getDocById, li
   }
   function assertSchedule(s, operator) {
     if (!s || s.is_deleted || s.manual_only) throw new Error('训练场次已不存在，请刷新排期')
-    if (Number(operator.role) !== 3 && s.coach_id !== operator._id) throw new Error('只能调整自己负责的场次')
+    if (!isAdmin(operator) && s.coach_id !== operator._id) throw new Error('只能调整自己负责的场次')
   }
   async function roster(s) { return active(await listAllCollection(C.BOOKING, { schedule_id: s._id, is_deleted: false })) }
   async function view(event) {
@@ -28,7 +29,7 @@ module.exports = function createAdjustments({ db, collections: C, getDocById, li
       const [rows, users, history] = await Promise.all([roster(s), listAllCollection(C.USER, { is_deleted: false }), listAllCollection(C.USER_ASSET_LOG, { ref_biz_id: s._id, operate_type: 7, is_deleted: false })])
       const people = new Map(users.map(u => [u._id, u]))
       return buildSuccess({ schedule: { id: s._id, ...snapshot(s), storeName: s.store_name || s.venue || '', classType: s.class_type, version: version(s), reason: s.cancel_reason || '', remaining: (s.cancel_pending_ids || []).length, cancelled: Number(s.status) === 4 },
-        coaches: users.filter(u => [2, 3].includes(Number(u.role)) && Number(u.status) === 1).map(u => ({ id: u._id, name: u.real_name || u.phone || '场馆人员' })),
+        coaches: users.filter(u => isCoach(u) && Number(u.status) === 1).map(u => ({ id: u._id, name: u.real_name || u.phone || '场馆人员' })),
         affected: rows.map(b => ({ id: b._id, name: people.get(b.user_id)?.real_name || '学员', phone: people.get(b.user_id)?.phone || '', status: Number(b.status) === 1 ? '待核销' : Number(b.status) === 2 ? '已核销' : '已缺席' })),
         history: history.sort((a, b) => parseBusinessTime(b.created_at) - parseBusinessTime(a.created_at)).slice(0, 20).map(l => ({ id: l._id, reason: l.reason, operatorName: people.get(l.operator_id)?.real_name || '场馆人员', beforeCoachName: people.get(l.before_schedule?.coach_id)?.real_name || '场馆人员', afterCoachName: people.get(l.after_schedule?.coach_id)?.real_name || '场馆人员', before: l.before_schedule, after: l.after_schedule, time: businessDate(l.created_at) })) })
     } catch (e) { return buildFail(e.message, 'SCHEDULE_ADJUST_VIEW_ERROR') }
@@ -53,9 +54,9 @@ module.exports = function createAdjustments({ db, collections: C, getDocById, li
         if (version(s) !== p.version) throw new Error('排课或预约名单已变化，请刷新并重新核对')
         if (Number(s.status) === 4 || parseBusinessTime(s.start_time) <= Date.now()) throw new Error('已开始或已取消的场次不能修改')
         if (Number(s.class_type) === 2 && capacity !== 1) throw new Error('私教场次人数必须为 1')
-        if (Number(event.operator.role) !== 3 && p.coachId !== s.coach_id) throw new Error('更换教练需要管理员权限')
+        if (!isAdmin(event.operator) && p.coachId !== s.coach_id) throw new Error('更换教练需要管理员权限')
         const coach = await doc(C.USER, p.coachId, tx)
-        if (!coach || coach.is_deleted || Number(coach.status) !== 1 || ![2, 3].includes(Number(coach.role))) throw new Error('请选择可排课的场馆人员')
+        if (!coach || coach.is_deleted || Number(coach.status) !== 1 || !isCoach(coach)) throw new Error('请选择可排课的场馆人员')
         const rows = await roster(s)
         if (rows.some(b => Number(b.status) !== 1)) throw new Error('场次已有核销或缺席记录，请先纠正到场状态')
         if (capacity < rows.length) throw new Error('人数上限不能小于当前预约人数')

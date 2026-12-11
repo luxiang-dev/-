@@ -178,6 +178,37 @@ test('管理员不能撤销自身权限，教练不能调整他人身份', async
   assert.equal((await main({ action: 'updateUserRole', payload: { targetUserId: 'other', nextRole: 3 } })).code, 'FORBIDDEN')
 })
 
+test('管理员可停用与恢复其他账号，不能停用自身账号，非管理员被拒绝', async () => {
+  const { main, id, state } = await fixture(3)
+  state.collections.get('app_user').set('member1', { _id: 'member1', real_name: '学员甲', phone: '13900001111', role: 1, status: 1, is_deleted: false })
+  assert.equal((await main({ action: 'updateUserStatus', payload: { targetUserId: id, nextStatus: 0 } })).code, 'ADMIN_SELF_STATUS_LOCKED')
+  const off = await main({ action: 'updateUserStatus', payload: { targetUserId: 'member1', nextStatus: 0 } })
+  assert.equal(off.success, true)
+  assert.equal(off.data.user.status, 0)
+  assert.equal(state.collections.get('app_user').get('member1').status, 0)
+  const on = await main({ action: 'updateUserStatus', payload: { targetUserId: 'member1', nextStatus: 1 } })
+  assert.equal(on.success, true)
+  assert.equal(on.data.user.status, 1)
+  state.collections.get('app_user').get(id).role = 2
+  assert.equal((await main({ action: 'updateUserStatus', payload: { targetUserId: 'member1', nextStatus: 0 } })).code, 'FORBIDDEN')
+})
+
+test('管理员可软删除其他客户账号并清除微信绑定，不能删除自己', async () => {
+  const { main, id, state } = await fixture(3)
+  state.collections.get('app_user').set('member2', { _id: 'member2', real_name: '学员乙', phone: '13900002222', openid: 'wx-member2', role: 1, status: 1, is_deleted: false })
+  assert.equal((await main({ action: 'deleteUser', payload: { targetUserId: id } })).code, 'ADMIN_SELF_DELETE_LOCKED')
+  const del = await main({ action: 'deleteUser', payload: { targetUserId: 'member2' } })
+  assert.equal(del.success, true)
+  const doc = state.collections.get('app_user').get('member2')
+  assert.equal(doc.is_deleted, true)
+  assert.equal(doc.status, 0)
+  assert.equal(doc.openid, '')
+  const list = await main({ action: 'getAdminUserManageData', payload: {} })
+  assert.equal(list.data.users.some((u) => u.id === 'member2'), false)
+  state.collections.get('app_user').get(id).role = 2
+  assert.equal((await main({ action: 'deleteUser', payload: { targetUserId: 'member2' } })).code, 'FORBIDDEN')
+})
+
 test('新建套餐有效期保存并用于派发默认日期，下架不会影响已有学员余额', async () => {
   const { state, main } = await fixture(3)
   const created = await main({ action: 'createPackage', payload: { name: '90 天团课', type: 'group', lessons: 10, price: 100, status: 1, validDays: 90 } })
@@ -286,4 +317,27 @@ test('列表读取超过 SDK 默认上限时继续分页', async () => {
   const result = await main({ action: 'getHomeViewData', payload: { storeId: 'gaoxin' } })
   assert.equal(result.success, true)
   assert.equal(result.data.packages.length, 128)
+})
+
+test('停用后再删除的用户可在已删除列表中恢复为正常状态并重新登录', async () => {
+  const { state, main, context } = await fixture(3)
+  state.collections.get('app_user').set('u_phone_13988887777', {
+    _id: 'u_phone_13988887777', real_name: '待恢复客户', phone: '13988887777',
+    role: 1, roles: ['client'], status: 1, home_store_id: 'gaoxin', openid: 'old-openid', is_deleted: false,
+  })
+  assert.equal((await main({ action: 'updateUserStatus', payload: { targetUserId: 'u_phone_13988887777', nextStatus: 0 } })).success, true)
+  assert.equal((await main({ action: 'deleteUser', payload: { targetUserId: 'u_phone_13988887777' } })).success, true)
+  const deletedList = await main({ action: 'getAdminUserManageData', payload: { offset: 0, limit: 20, statusFilter: 'deleted' } })
+  assert.equal(deletedList.success, true)
+  assert.equal(deletedList.data.users.some((u) => u.id === 'u_phone_13988887777' && u.isDeleted), true)
+
+  const restored = await main({ action: 'restoreUser', payload: { targetUserId: 'u_phone_13988887777' } })
+  assert.equal(restored.success, true)
+  assert.equal(state.collections.get('app_user').get('u_phone_13988887777').is_deleted, false)
+  assert.equal(state.collections.get('app_user').get('u_phone_13988887777').status, 1)
+
+  context.OPENID = 'restored-openid'
+  const loginRes = await login(main, '13988887777')
+  assert.equal(loginRes.success, true)
+  assert.equal(loginRes.data.userProfile.id, 'u_phone_13988887777')
 })

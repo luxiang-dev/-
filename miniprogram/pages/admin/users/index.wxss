@@ -1,25 +1,30 @@
 @import "../../../styles/admin-management.wxss";
-.change-link { color: #c7452d; font-size: 23rpx; }
-.create-user-sheet .field-block:first-child { margin-top: 0; }
-.field-hint { margin-top: 12rpx; }
-.create-user-error { margin-top: 20rpx; padding: 18rpx 22rpx; border-radius: 12rpx; background: #fff5f1; color: #932f20; font-size: 24rpx; line-height: 1.6; }
-.customer-asset-entry { width: 100%; margin: 20rpx 0 0; padding: 20rpx; border: 1rpx solid #e6e7df; border-radius: 14rpx; background: #f5f5ef; text-align: left; color: #20251f; font-size: 24rpx; }
-.asset-entry-heading { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; }
-.asset-entry-heading .section-title { flex: 1; min-width: 0; word-break: break-word; }
-.asset-entry-heading .change-link { flex-shrink: 0; }
-.asset-entry-counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20rpx; margin-top: 20rpx; color: #7c8076; font-size: 23rpx; }
-.asset-entry-counts text { color: #20251f; font-size: 34rpx; font-weight: 700; }
-.manage-page button.customer-asset-entry { display: block; width: 100%; max-width: 100%; height: auto; margin: 20rpx 0 0; padding: 24rpx; line-height: 1.5; white-space: normal; }
-.asset-entry-kind { min-width: 0; padding: 16rpx; background: #fff; border-radius: 12rpx; }
-.asset-entry-label { font-size: 23rpx; line-height: 1.5; }
-.asset-entry-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8rpx; margin-top: 8rpx; overflow-wrap: anywhere; }
-.asset-entry-value text.asset-entry-unit { font-size: 22rpx; font-weight: 400; color: #7c8076; }
-.customer-balance-grid { display: flex; flex-direction: column; gap: 18rpx; }
-.customer-balance-card { padding: 24rpx; background: #fff; border: 1rpx solid #e6e7df; border-radius: 18rpx; }
-.customer-balance-value { font-size: 52rpx; font-weight: 700; margin: 20rpx 0 14rpx; }
-.customer-balance-value text { font-size: 23rpx; font-weight: 400; color: #7c8076; }
-.customer-balance-card.expired .customer-balance-value { color: #7c8076; }
-.expired-balance { color: #932f20; font-size: 23rpx; margin-top: 10rpx; line-height: 1.6; }
-.customer-assets-note { margin: 20rpx 0; }
-.customer-package-record { padding: 22rpx; border-radius: 16rpx; background: #fff; margin-bottom: 16rpx; }
-.customer-package-record .muted { margin-top: 8rpx; }
+.change-link{color:#c7452d;font-size:23rpx;font-weight:600}
+.user-card-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:10rpx;flex-shrink:0}
+.card-footer{flex-wrap:wrap;row-gap:14rpx}
+.card-action.status-delete{background:#fff4f1;color:#b63b25;border:1rpx solid #f1cfc7}
+.card-action.status-disable{background:#f0f1ea;color:#5a6156}
+.card-action.status-enable{background:#edf5ee;color:#2c6140}
+.create-user-sheet .field-block:first-child{margin-top:0}
+.field-hint{margin-top:12rpx}
+.create-user-error{margin-top:20rpx;padding:18rpx 22rpx;border:1rpx solid #f0d3c8;border-radius:16rpx;background:#fdf3ef;color:#a63420;font-size:23rpx;line-height:1.6}
+.customer-asset-entry{width:100%;margin:20rpx 0 0;padding:22rpx;border:1rpx solid #e6e7de;border-radius:18rpx;background:#f6f6f0;text-align:left;color:#20251f;font-size:24rpx}
+.manage-page button.customer-asset-entry{display:block;width:100%;max-width:100%;height:auto;margin:20rpx 0 0;padding:22rpx;line-height:1.5;white-space:normal}
+.asset-entry-heading{display:flex;justify-content:space-between;align-items:center;gap:12rpx}
+.asset-entry-heading .section-title{flex:1;min-width:0;font-size:25rpx;word-break:break-word}
+.asset-entry-heading .change-link{flex-shrink:0}
+.asset-entry-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:16rpx;color:#7c8276;font-size:22rpx}
+.asset-entry-counts text{color:#20251f;font-size:34rpx;font-weight:700;font-variant-numeric:tabular-nums}
+.asset-entry-kind{min-width:0;padding:16rpx 18rpx;background:#fff;border:1rpx solid #ebece4;border-radius:14rpx}
+.asset-entry-label{font-size:22rpx;line-height:1.45;color:#747a6e}
+.asset-entry-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:8rpx;margin-top:8rpx;overflow-wrap:anywhere}
+.asset-entry-value text.asset-entry-unit{font-size:21rpx;font-weight:500;color:#7c8276}
+.customer-balance-grid{display:flex;flex-direction:column;gap:16rpx}
+.customer-balance-card{padding:24rpx;background:#fff;border:1rpx solid #e6e7de;border-radius:20rpx}
+.customer-balance-value{font-size:50rpx;font-weight:700;color:#20251f;margin:18rpx 0 12rpx;font-variant-numeric:tabular-nums}
+.customer-balance-value text{font-size:22rpx;font-weight:500;color:#7c8276}
+.customer-balance-card.expired .customer-balance-value{color:#81867b}
+.expired-balance{color:#b63b25;font-size:22rpx;font-weight:600;margin-top:10rpx;line-height:1.6}
+.customer-assets-note{margin:20rpx 0}
+.customer-package-record{padding:22rpx 24rpx;border:1rpx solid #e6e7de;border-radius:18rpx;background:#fff;margin-bottom:16rpx}
+.customer-package-record .muted{margin-top:8rpx}

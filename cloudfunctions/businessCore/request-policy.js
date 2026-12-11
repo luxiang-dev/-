@@ -1,7 +1,8 @@
+const { isAdmin, isStaff } = require('./roles')
 const PUBLIC_ACTIONS = new Set(['getCurrentUserSession', 'loginWithPhone', 'getHomeViewData', 'getCoachProfile', 'getBookingViewData', 'logout'])
-const ADMIN_ACTIONS = new Set(['getCustomerFollowUpData', 'getBusinessReportData', 'getCorrectionRecords', 'reverseOperation', 'bootstrap', 'getAdminDashboardData', 'getAdminUserManageData', 'getAdminUserAssets', 'getAdminPackageManageData', 'getAdminStoreManageData', 'createUser', 'createPackage', 'createStore', 'updateStoreGallery', 'updateStore', 'updateStoreStatus', 'updateUserRole', 'updatePackageStatus'])
-const STAFF_ACTIONS = new Set(['getOwnCoachProfile', 'updateCoachProfile', 'getScheduleAdjustmentData', 'updateCoachSchedule', 'cancelCoachSchedule', 'getWorkspaceViewData', 'getDistributeViewData', 'getCoachClassViewData', 'getCoachScheduleViewData', 'getManualWriteOffViewData', 'manualWriteOff', 'distributeAsset', 'writeOffBooking', 'createCoachSchedule'])
-const MEMBER_ACTIONS = new Set(['getMyBookingRecords', 'getMediaUploadData', 'updateUserAvatar', 'createPrivateBooking', 'getPointsViewData', 'bindInviteCode', 'getIdentityQrCode', 'getProfileViewData', 'updateUserProfile', 'createBooking', 'cancelBooking'])
+const ADMIN_ACTIONS = new Set(['getCustomerFollowUpData', 'getBusinessReportData', 'getCorrectionRecords', 'reverseOperation', 'bootstrap', 'getAdminDashboardData', 'getAdminUserManageData', 'getAdminUserAssets', 'getAdminPackageManageData', 'getAdminStoreManageData', 'createUser', 'createPackage', 'createStore', 'updateStoreGallery', 'updateStore', 'updateStoreStatus', 'updateUserRole', 'updateUserStatus', 'deleteUser', 'restoreUser', 'updatePackageStatus'])
+const STAFF_ACTIONS = new Set(['getOwnCoachProfile', 'updateCoachProfile', 'getScheduleAdjustmentData', 'updateCoachSchedule', 'cancelCoachSchedule', 'getWorkspaceViewData', 'getCoachBookingsViewData', 'getDistributeViewData', 'getCoachClassViewData', 'getCoachScheduleViewData', 'getManualWriteOffViewData', 'manualWriteOff', 'distributeAsset', 'writeOffBooking', 'createCoachSchedule'])
+const MEMBER_ACTIONS = new Set(['getMyBookingRecords', 'getUserCourseRecords', 'getMediaUploadData', 'updateUserAvatar', 'createPrivateBooking', 'getPointsViewData', 'bindInviteCode', 'getIdentityQrCode', 'getProfileViewData', 'updateUserProfile', 'createBooking', 'cancelBooking'])
 
 function reject(message, code) {
   throw Object.assign(new Error(message), { code })
@@ -15,14 +16,14 @@ function authorizeRequest(event, user) {
     reject('暂不支持此操作', 'UNKNOWN_ACTION')
   }
   if (!PUBLIC_ACTIONS.has(action) && !user) reject('请先登录后继续', 'LOGIN_REQUIRED')
-  if (ADMIN_ACTIONS.has(action) && Number(user.role) !== 3) reject('此操作需要管理员权限', 'FORBIDDEN')
-  if (STAFF_ACTIONS.has(action) && ![2, 3].includes(Number(user.role))) reject('此操作需要场馆人员权限', 'FORBIDDEN')
+  if (ADMIN_ACTIONS.has(action) && !isAdmin(user)) reject('此操作需要管理员权限', 'FORBIDDEN')
+  if (STAFF_ACTIONS.has(action) && !isStaff(user)) reject('此操作需要场馆人员权限', 'FORBIDDEN')
   const payload = { ...(event.payload || {}) }
   // 用户身份只从微信上下文匹配，忽略客户端传入的操作人和个人数据归属。
   if (['getBookingViewData', 'getProfileViewData', 'createBooking'].includes(action)) payload.userId = user ? user._id : ''
   if (user) payload.operatorId = user._id
-  if (['getWorkspaceViewData', 'getCoachScheduleViewData', 'createCoachSchedule'].includes(action)) {
-    payload.coachId = Number(user.role) === 3 ? (payload.coachId || user._id) : user._id
+  if (['getWorkspaceViewData', 'getCoachBookingsViewData', 'getCoachScheduleViewData', 'createCoachSchedule'].includes(action)) {
+    payload.coachId = isAdmin(user) ? (payload.coachId || user._id) : user._id
   }
   return { ...event, payload, operator: user }
 }

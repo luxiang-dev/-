@@ -114,8 +114,17 @@ test('客户无人工核销权限，工作人员搜索候选，不能读取其�
   assert.equal((await main({ action: 'getManualWriteOffViewData', payload: { classId: 'slot' } })).code, 'FORBIDDEN')
 })
 
-test('管理员可为自己排课，并作为教练出现在预约筛选', async () => {
-  const { main, staff, format } = await fixture(3)
+test('纯管理员不出现在预约教练栏，叠加教练身份后可作为教练被预约并查看预约明细', async () => {
+  const { state, main, staff, format } = await fixture(3)
+  const pureView = await main({ action: 'getBookingViewData', payload: { storeId: 'gaoxin', filters: { type: 'private' } } })
+  assert.equal(pureView.success, true)
+  assert.equal(pureView.data.coaches.some((item) => item.id === staff), false)
+
+  const grant = await main({ action: 'updateUserRole', payload: { targetUserId: staff, roles: ['client', 'coach', 'admin'] } })
+  assert.equal(grant.success, true)
+  assert.equal(grant.data.user.isCoach, true)
+  assert.equal(grant.data.user.isAdmin, true)
+
   const result = await main({ action: 'createCoachSchedule', payload: { title: '管理员执教', storeId: 'gaoxin', classType: 2, maxCapacity: 1,
     startTime: format(5 * 3600000), endTime: format(6 * 3600000) } })
   assert.equal(result.success, true)
@@ -123,6 +132,10 @@ test('管理员可为自己排课，并作为教练出现在预约筛选', async
   assert.equal(view.success, true)
   assert.equal(view.data.coaches.some((item) => item.id === staff), true)
   assert.equal(view.data.schedules[0].title, '管理员执教')
+
+  const bookingsView = await main({ action: 'getCoachBookingsViewData', payload: {} })
+  assert.equal(bookingsView.success, true)
+  assert.equal(bookingsView.data.classes.some((c) => c.title === '管理员执教'), true)
 })
 
 test('私教人工核销只扣私教课时，相同请求不能换学员或课程类型', async () => {
