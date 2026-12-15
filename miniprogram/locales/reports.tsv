@@ -88,3 +88,15 @@
 操作人|Operator|Responsable|ผู้ดำเนินการ|Bearbeiter|操作者|संचालक
 当前设备无法生成文件，请复制表格或使用手机微信导出|This device cannot create files. Copy the table or export from mobile WeChat|Cet appareil ne peut pas créer de fichier. Copiez le tableau ou utilisez WeChat mobile|อุปกรณ์นี้สร้างไฟล์ไม่ได้ คัดลอกตารางหรือใช้ WeChat มือถือ|Gerät kann keine Datei erstellen. Tabelle kopieren oder mobiles WeChat nutzen|この端末はファイル生成非対応です。表のコピーかスマホ版WeChatを使用してください|यह उपकरण फ़ाइल नहीं बना सकता। तालिका कॉपी करें या मोबाइल WeChat उपयोग करें
 CSV已生成，当前微信不支持文件导出，请复制表格或更新微信|CSV created, but file export is unsupported. Copy the table or update WeChat|CSV créé, export non pris en charge. Copiez le tableau ou mettez WeChat à jour|สร้าง CSV แล้ว แต่ส่งออกไม่ได้ คัดลอกตารางหรืออัปเดต WeChat|CSV erstellt, Dateiexport nicht unterstützt. Tabelle kopieren oder WeChat aktualisieren|CSVは生成済みですが出力非対応です。表をコピーするかWeChatを更新してください|CSV बना है, फ़ाइल निर्यात समर्थित नहीं। तालिका कॉपी करें या WeChat अपडेट करें
+我的业绩|My performance|Mes résultats|ผลงานของฉัน|Meine Leistung|自分の実績|मेरा प्रदर्शन
+授课节数|Classes taught|Cours donnés|จำนวนคลาสที่สอน|Gehaltene Kurse|担当レッスン数|पढ़ाई गई कक्षाएँ
+到课人次|Attendances|Présences|จำนวนครั้งที่เข้าเรียน|Teilnahmen|延べ出席人数|कुल उपस्थितियाँ
+本人登记实收|Receipts I recorded|Encaissements que j’ai saisis|ยอดรับที่ฉันบันทึก|Von mir erfasste Einnahmen|自分が登録した入金額|मेरे द्वारा दर्ज प्राप्त राशि
+每日明细|Daily breakdown|Détail par jour|รายละเอียดรายวัน|Tagesübersicht|日別明細|दैनिक विवरण
+该月暂无记录|No records this month|Aucune donnée pour ce mois|ไม่มีข้อมูลในเดือนนี้|Keine Einträge für diesen Monat|この月の記録はありません|इस महीने कोई रिकॉर्ड नहीं है
+请选择有效月份|Select a valid month|Sélectionnez un mois valide|โปรดเลือกเดือนที่ถูกต้อง|Gültigen Monat auswählen|有効な月を選択してください|मान्य महीना चुनें
+已结束且有人到课的排课计一节。独立人工核销只计人次。实收按本人登记日期统计，已扣除撤销记录。|Each completed class with attendance counts once. Standalone manual check-ins count only toward attendance. Receipts use the date you entered them and exclude reversals.|Chaque cours terminé avec présence compte une fois. Les pointages manuels hors cours comptent uniquement comme présences. Vos encaissements sont datés de leur saisie, hors annulations.|นับคลาสที่จบแล้วและมีผู้เข้าเรียนหนึ่งครั้ง การเช็กชื่อด้วยตนเองนอกตารางนับเฉพาะยอดเข้าเรียน ยอดรับนับตามวันที่คุณบันทึกและไม่รวมรายการที่ยกเลิก|Jeder beendete Kurs mit Teilnahme zählt einmal. Manuelle Check-ins ohne Kurs zählen nur als Teilnahmen. Einnahmen gelten am Tag Ihrer Erfassung, ohne Stornos.|終了済みで出席者がいるレッスンを1回と数えます。単独の手動受付は出席人数のみに含めます。入金は自分が登録した日付で集計し、取消分を除きます。|उपस्थिति वाली हर समाप्त कक्षा एक बार गिनी जाती है। अलग से दर्ज चेक-इन केवल उपस्थिति में गिने जाते हैं। प्राप्त राशि आपकी प्रविष्टि की तारीख के अनुसार है और इसमें रद्द प्रविष्टियाँ शामिल नहीं हैं।
+单月详情|Month details|Détail du mois|รายละเอียดรายเดือน|Monatsdetails|月別詳細|महीने का विवरण
+每月业绩|Monthly results|Résultats mensuels|ผลงานรายเดือน|Monatsvergleich|月別実績|मासिक प्रदर्शन
+年度合计|Year total|Total annuel|รวมทั้งปี|Jahressumme|年間合計|वार्षिक कुल
+月份|Month|Mois|เดือน|Monat|月|महीना

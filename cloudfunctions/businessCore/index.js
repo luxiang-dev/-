@@ -3347,6 +3347,7 @@ exports.main = async (event = {}) => {
     case 'updateCoachProfile': return coachProfiles[event.action](event)
     case 'updateStoreGallery': return updateStoreGallery(event)
     case 'createPrivateBooking': return privateBooking.createPrivateBooking(event)
+    case 'getOwnCoachPerformance':
     case 'getCustomerFollowUpData':
     case 'getBusinessReportData':
       return reports[event.action](event)

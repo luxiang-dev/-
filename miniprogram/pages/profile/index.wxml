@@ -43,6 +43,11 @@
 </view>
 </view>
 <block wx:if="{{runtime.isAuthenticated}}">
+<navigator wx:if="{{runtime.isStaff || runtime.role === 'coach' || runtime.role === 'admin'}}" class="card performance-entry" url="/pages/workspace/index?section=performance" hover-class="tap-feedback">
+<view class="group-row-main"><text class="group-row-title">{{i18n.t('我的业绩', language)}}</text>
+<text class="group-row-sub">{{i18n.t('授课节数', language)}} · {{i18n.t('到课人次', language)}} · {{i18n.t('本人登记实收', language)}}</text></view>
+<text class="menu-arrow">›</text>
+</navigator>
 <view class="card profile-assets-card">
 <view class="headline-row">
 <view class="section-heading">{{i18n.f('我的训练权益', [], language)}}</view>

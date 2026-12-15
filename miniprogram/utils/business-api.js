@@ -30,7 +30,7 @@ const rpc = (action) => async (payload) => unwrapResult(await callBusinessCore(a
 const actions = [
 'getPointsMallData', 'getGiftManageData', 'savePointGift', 'redeemPointGift', 'handleGiftRedemption', 'savePointsRule',
 'getMyBookingRecords', 'getUserCourseRecords', 'updateStoreGallery', 'getCoachProfile', 'getOwnCoachProfile',
-'getMediaUploadData', 'updateUserAvatar', 'updateCoachProfile', 'getCustomerFollowUpData', 'getBusinessReportData',
+'getMediaUploadData', 'updateUserAvatar', 'updateCoachProfile', 'getCustomerFollowUpData', 'getBusinessReportData', 'getOwnCoachPerformance',
 'getScheduleAdjustmentData', 'updateCoachSchedule', 'cancelCoachSchedule', 'getCorrectionRecords', 'reverseOperation',
 'getPointsViewData', 'bindInviteCode', 'getManualWriteOffViewData', 'manualWriteOff', 'logout', 'getCurrentUserSession',
 'getIdentityQrCode', 'loginWithPhone', 'getHomeViewData', 'getBookingViewData', 'getProfileViewData', 'getWorkspaceViewData',

@@ -323,6 +323,19 @@ function fixtures(page, search) {
     data.visibleCustomers = data.followup.customers; data.visiblePayments = data.report.payments
   }
   if (search.has('unlimited') && data.assetsDetail) data.assetsDetail.balances = data.assetsDetail.balances.map(a => ({ ...a, unlimited: true, unlimitedExpiry: '2027-03-30' }))
+  if (page === 'workspace' && runtime.isAuthenticated && ['coach', 'admin'].includes(roles)) {
+    data.hasPermission = true
+    data.performanceExpanded = search.has('expanded')
+    data.performanceType = 'all'
+    data.performanceRows = [
+      { type: 'all', label: '全部', taught: 28, checkins: 96, incomeText: '8650.00' },
+      { type: 'group', label: '团课', taught: 20, checkins: 88, incomeText: '4650.00' },
+      { type: 'private', label: '私教', taught: 8, checkins: 8, incomeText: '4000.00' },
+    ]
+    data.performance = { taught: 28, checkins: 96, incomeText: '8650.00', days: [
+      { date: dateKey, taught: 3, checkins: 11, incomeText: '980.00' },
+    ] }
+  }
   return data
 }
 

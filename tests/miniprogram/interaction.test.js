@@ -1380,7 +1380,7 @@ test('全部数据页面在空缓存首次进入时可完成云端同步', async
     page.selectComponent = () => null
     await page.syncPageData()
     assert.equal(page.data.pageError, '', name + ' 首次同步失败')
-    assert.equal(reads, 1, name + ' 应到达真实云请求')
+    assert.equal(reads, name === 'pages/workspace/index' ? 2 : 1, name + ' 应到达真实云请求')
     assert.equal(page.data.pageBusy, false)
   }
 })
@@ -2031,4 +2031,88 @@ test('大图预览复用临时文件和签名，文件失效后回退到远程�
   assert.equal(preview.current, 'https://example.test/photo.jpg')
   await open()
   assert.equal(downloads, 2)
+})
+
+test('教练工作台切换月份丢弃旧响应，切换人员清空业绩，失败时支持独立重试', async () => {
+  let resolveFirst, fail = false
+  const months = []
+  const { page, app } = harness('pages/workspace/index.js', {
+    async getWorkspaceViewData() { return { todayClasses: [], summary: { bookedCount: 7 } } },
+    async getOwnCoachPerformance(payload) {
+      months.push(payload.month)
+      assert.deepEqual(Object.keys(payload), ['month'])
+      if (months.length === 1) return new Promise(resolve => { resolveFirst = resolve })
+      if (fail) throw new Error('网络连接中断')
+      return { month: payload.month, taught: 3, checkins: 6, incomeText: '500.00', days: [] }
+    },
+  })
+  const runtime = { role: 'coach', isCoach: true, isAuthenticated: true, userProfile: { id: 'coach' }, currentStore: { id: 'store' } }
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getViewCache = () => null
+  app.setViewCache = () => {}
+  app.getWorkspacePageData = () => ({})
+  const first = page.onShow()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page.data.pageData.summary.bookedCount, 7)
+  await page.onPerformanceMonth({ detail: { value: '2025-01' } })
+  resolveFirst({ month: months[0], taught: 9 })
+  await first
+  assert.equal(page.data.performance.taught, 3)
+  page.togglePerformance()
+  assert.equal(page.data.performanceExpanded, true)
+  fail = true
+  await page.onPerformanceMonth({ detail: { value: '2024-12' } })
+  assert.ok(page.data.performanceError)
+  assert.equal(page.data.performance, null)
+  assert.equal(page.data.pageError, '')
+  fail = false
+  await page.loadPerformance()
+  assert.equal(page.data.performance.month, '2024-12')
+  page.hydratePageData({ ...runtime, userProfile: { id: 'another' } })
+  assert.equal(page.data.performance, null)
+})
+
+test('每月业绩按需加载，切年后点选月份展开每日明细，迟到的年度结果不覆盖单月', async () => {
+  const calls = []
+  let finish
+  const { page } = harness('pages/workspace/index.js', { getOwnCoachPerformance: async ({ year, month }) => {
+    calls.push(year || month)
+    if (year === '2025') return new Promise(resolve => { finish = resolve })
+    return year ? { year, months: [{ month: year + '-02' }] } : { month, days: [] }
+  } })
+  page.data.runtime = { role: 'admin', isAuthenticated: true, userProfile: { id: 'a' } }
+  page.data.performanceMonth = '2025-05'
+  const first = page.showMonthlyComparison()
+  await page.onPerformanceYear({ detail: { value: '2024' } })
+  assert.equal(page.data.performance.year, '2024')
+  await page.openPerformanceMonth({ currentTarget: { dataset: { month: '2024-02' } } })
+  finish({ year: '2025', months: [] })
+  await first
+  assert.deepEqual(calls, ['2025', '2024', '2024-02'])
+  assert.equal(page.data.performance.month, '2024-02')
+  assert.equal(page.data.performanceExpanded, true)
+  assert.equal(page.data.performanceYear, '')
+})
+
+test('业绩切换团课私教无需重新查询，从年度进入单月保留课种', async () => {
+  let calls = 0
+  const { page } = harness('pages/workspace/index.js', { async getOwnCoachPerformance({ year }) {
+    calls++
+    const stats = taught => year ? { taught, months: [{ month: '2024-02', taught }] } : { taught, days: [{ date: '2024-02-02', taught }] }
+    return { year, ...stats(3), byType: { group: stats(2), private: stats(1) } }
+  } })
+  page.data.runtime = { role: 'coach', isAuthenticated: true, userProfile: { id: 'a' } }
+  page.data.performanceMonth = '2024-02'
+  await page.showMonthlyComparison()
+  const select = type => page.onPerformanceType({ currentTarget: { dataset: { type } } })
+  select('private')
+  assert.equal(page.data.performance.months[0].taught, 1)
+  await page.openPerformanceMonth({ currentTarget: { dataset: { month: '2024-02' } } })
+  assert.equal(page.data.performance.days[0].taught, 1)
+  select('group')
+  assert.equal(page.data.performance.days[0].taught, 2)
+  select('all')
+  assert.equal(page.data.performance.days[0].taught, 3)
+  assert.equal(calls, 2)
 })

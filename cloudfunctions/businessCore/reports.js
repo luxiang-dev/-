@@ -1,4 +1,5 @@
 const { parseBusinessTime, businessDate } = require('./request-policy')
+const { isStaff } = require('./roles')
 const { unlimitedAt } = require('./entitlements')
 const DAY = 86400000
 function validDate(value) {
@@ -178,5 +179,98 @@ module.exports = function createReports({ collections: C, command, listRelated, 
         daily: days.reverse(), coaches: coachRows, payments: payments.sort((a, b) => b.timestamp - a.timestamp) })
     } catch (e) { return buildFail(e.message, 'BUSINESS_REPORT_ERROR') }
   }
-  return { getCustomerFollowUpData: followup, getBusinessReportData: report }
+  async function getOwnCoachPerformance(event) {
+    // 场馆人员身份只取自服务端，跨店汇总，不返回学员、其他教练或收款单资料。
+    if (!isStaff(event.operator)) return buildFail('此操作需要场馆人员权限', 'FORBIDDEN')
+    const coachId = event.operator._id
+    const { year, month } = event.payload
+    const now = Date.now()
+    const latest = businessDate(now).slice(0, 7)
+    const annual = year !== undefined
+    if (annual) {
+      if (month !== undefined || typeof year !== 'string' || !/^[1-9]\d{3}$/.test(year) || year > latest.slice(0, 4)) {
+        return buildFail('请选择有效月份', 'INVALID_REPORT_MONTH')
+      }
+    } else if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+        !validDate(month + '-01') || month > latest) {
+      return buildFail('请选择有效月份', 'INVALID_REPORT_MONTH')
+    }
+    try {
+      const start = parseBusinessTime((annual ? year + '-01' : month) + '-01 00:00:00')
+      const next = annual ? (Number(year) + 1) + '-01' : businessDate(start + 32 * DAY).slice(0, 7)
+      const end = Math.min(now, parseBusinessTime(next + '-01 00:00:00') - 1)
+      // 兼容旧版字符串时间和云数据库 Date。放宽字符串边界后按北京时间精确过滤。
+      const textRange = () => command.gte(businessDate(start - DAY)).and(command.lte(businessDate(end + DAY) + '\uffff'))
+      const receipts = created_at => list(C.USER_ASSET_LOG, {
+        is_deleted: false, operator_id: coachId, operate_type: 1, created_at,
+      }, { fields: { _id: true, asset_type: true, ref_biz_id: true, offline_amount: true, reversed: true, created_at: true } })
+      const [slots, dated, legacy] = await Promise.all([
+        list(C.CLASS_SCHEDULE, { is_deleted: false, coach_id: coachId, start_time: textRange() }, {
+          fields: { _id: true, start_time: true, end_time: true, status: true, manual_only: true, class_type: true },
+        }),
+        receipts(command.gte(new Date(start)).and(command.lte(new Date(end)))),
+        receipts(textRange()),
+      ])
+      const schedules = new Map(slots.filter(s => Number(s.status) !== 4).map(s => [s._id, s]))
+      const bookings = await listRelated(C.BOOKING, 'schedule_id', [...schedules.keys()],
+        { status: command.in([2, '2']) }, { fields: { schedule_id: true, training_time: true } })
+      const buckets = { all: new Map(), group: new Map(), private: new Map(), unknown: new Map() }
+      const empty = () => ({ taught: 0, checkins: 0, cents: 0 })
+      function add(time, type, field, amount = 1) {
+        const key = businessDate(time).slice(0, annual ? 7 : 10)
+        const category = Number(type) === 1 ? 'group' : Number(type) === 2 ? 'private' : 'unknown'
+        for (const rows of [buckets.all, buckets[category]]) {
+          if (!rows.has(key)) rows.set(key, empty())
+          rows.get(key)[field] += amount
+        }
+      }
+      const attended = new Set()
+      for (const booking of bookings) {
+        const slot = schedules.get(booking.schedule_id)
+        const time = parseBusinessTime(booking.training_time || slot.start_time)
+        if (!(time >= start && time <= end)) continue
+        add(time, slot.class_type, 'checkins')
+        attended.add(slot._id)
+      }
+      for (const id of attended) {
+        const slot = schedules.get(id)
+        const from = parseBusinessTime(slot.start_time), to = parseBusinessTime(slot.end_time)
+        if (!slot.manual_only && from >= start && from <= end && to >= from && to <= now) add(from, slot.class_type, 'taught')
+      }
+      const payments = []
+      for (const log of new Map([...dated, ...legacy].map(l => [l._id, l])).values()) {
+        const time = parseBusinessTime(log.created_at), cents = Math.round(Number(log.offline_amount) * 100)
+        if (!log.reversed && time >= start && time <= end && Number.isSafeInteger(cents) && cents > 0) {
+          payments.push({ time, cents, type: log.asset_type, packageId: log.ref_biz_id })
+        }
+      }
+      // 优先采用收款当时的课种，仅为缺失课种的历史记录批量回查套餐。
+      const missing = payments.filter(p => !p.type).map(p => p.packageId)
+      const packages = await listRelated(C.PACKAGE, '_id', missing, {}, { fields: { _id: true, asset_type: true } })
+      const packageTypes = new Map(packages.map(p => [p._id, p.asset_type]))
+      for (const p of payments) add(p.time, p.type || packageTypes.get(p.packageId), 'cents', p.cents)
+
+      // 年报保留已过去的空月，月报只显示有记录的日期。
+      const count = year === latest.slice(0, 4) ? Number(latest.slice(5)) : 12
+      const months = annual && Array.from({ length: count }, (_, i) => year + '-' + String(count - i).padStart(2, '0'))
+      function summarize(rows) {
+        const total = empty()
+        const keys = annual ? months : [...rows.keys()].sort().reverse()
+        const details = keys.map(key => {
+          const { taught, checkins, cents } = rows.get(key) || empty()
+          total.taught += taught
+          total.checkins += checkins
+          total.cents += cents
+          return { [annual ? 'month' : 'date']: key, taught, checkins, incomeText: money(cents) }
+        })
+        return { taught: total.taught, checkins: total.checkins, incomeText: money(total.cents), [annual ? 'months' : 'days']: details }
+      }
+      const byType = { group: summarize(buckets.group), private: summarize(buckets.private) }
+      if (buckets.unknown.size) byType.unknown = summarize(buckets.unknown)
+      return buildSuccess({ ...(annual ? { year } : { month }), ...summarize(buckets.all), byType })
+    } catch (error) {
+      return buildFail(error.message, 'BUSINESS_REPORT_ERROR')
+    }
+  }
+  return { getOwnCoachPerformance, getCustomerFollowUpData: followup, getBusinessReportData: report }
 }

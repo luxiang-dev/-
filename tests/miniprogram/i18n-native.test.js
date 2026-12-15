@@ -172,3 +172,50 @@ test('首屏等待仅显示局部骨架，已有内容及错误状态不显示�
   }
   assert.deepEqual(errors, [])
 })
+
+test('工作台原生模板展示教练与管理员本人业绩和每日明细，普通会员不可见', { skip: !fs.existsSync(wcc) }, () => {
+  const page = 'miniprogram/pages/workspace/index.wxml'
+  const { context, errors } = compiledRuntime([page, 'miniprogram/utils/i18n.wxs'], root)
+  const data = fixtures('workspace', new URLSearchParams('expanded=1'))
+  const render = context.$gwx(page)
+  function read() {
+    context.input = JSON.stringify(data)
+    return contents(render(vm.runInContext('JSON.parse(input)', context), {}))
+  }
+  for (const language of languages) {
+    data.language = language
+    const content = read()
+    assert.ok(content.includes(text.translate('我的业绩', language)))
+    for (const label of ['团课', '私教']) assert.ok(content.includes(text.translate(label, language)))
+    assert.ok(content.includes('¥4650.00') && content.includes('¥4000.00'))
+    assert.ok(content.includes('¥8650.00') && content.includes('¥980.00'))
+  }
+  data.runtime = { ...data.runtime, role: 'admin', isCoach: false }
+  assert.ok(read().includes('¥8650.00'))
+  data.performanceYear = '2025'
+  data.performance.months = [{ month: '2025-02', taught: 1, checkins: 2, incomeText: '880.99' }]
+  for (const language of languages) {
+    data.language = language
+    const content = read()
+    assert.ok(content.includes(text.translate('每月业绩', language)))
+    assert.ok(content.includes('2025-02') && content.includes('¥880.99') && !content.includes('¥980.00'))
+  }
+  data.runtime = { ...data.runtime, role: 'client', isStaff: false }
+  assert.ok(!read().includes('¥8650.00'))
+  assert.deepEqual(errors, [])
+})
+
+test('个人页的我的业绩入口仅对教练和管理员显示并直达工作台', { skip: !fs.existsSync(wcc) }, () => {
+  const page = 'miniprogram/pages/profile/index.wxml'
+  const { context, errors } = compiledRuntime([page, 'miniprogram/utils/i18n.wxs'], root)
+  const render = context.$gwx(page)
+  for (const role of ['client', 'admin', 'coach']) {
+    const data = fixtures('profile', new URLSearchParams('role=' + role))
+    data.language = 'zh'
+    context.input = JSON.stringify(data)
+    const tree = render(vm.runInContext('JSON.parse(input)', context), {})
+    assert.equal(contents(tree).includes('我的业绩'), role !== 'client')
+    assert.equal(JSON.stringify(tree).includes('/pages/workspace/index?section=performance'), role !== 'client')
+  }
+  assert.deepEqual(errors, [])
+})

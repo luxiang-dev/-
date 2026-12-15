@@ -30,6 +30,52 @@
 </view>
 </view>
 </view>
+<view id="performance" class="card performance" wx:if="{{runtime.isAuthenticated && (runtime.isStaff || runtime.role === 'coach' || runtime.role === 'admin')}}">
+<view class="headline-row">
+<view><view class="section-title">{{i18n.t('我的业绩', language)}}</view><view class="performance-scope">{{i18n.t('全部门店', language)}}</view></view>
+<picker wx:if="{{performanceYear}}" mode="date" fields="year" value="{{performanceYear}}" end="{{latestYear}}" bindchange="onPerformanceYear">
+<view class="performance-month">{{performanceYear}} ⌄</view>
+</picker>
+<picker wx:else mode="date" fields="month" value="{{performanceMonth}}" end="{{latestMonth}}" bindchange="onPerformanceMonth">
+<view class="performance-month">{{performanceMonth}} ⌄</view>
+</picker>
+</view>
+<view class="performance-tabs">
+<view class="performance-tab {{performanceYear ? '' : 'chosen'}}" bindtap="openPerformanceMonth">{{i18n.t('单月详情', language)}}</view>
+<view class="performance-tab {{performanceYear ? 'chosen' : ''}}" bindtap="showMonthlyComparison">{{i18n.t('每月业绩', language)}}</view>
+</view>
+<page-feedback language="{{language}}" error="{{performanceError}}" bindretry="loadPerformance"></page-feedback>
+<view wx:if="{{!performance && !performanceError}}" class="loading-metrics" aria-hidden="true"><view class="loading-shape"></view><view class="loading-shape"></view><view class="loading-shape"></view></view>
+<block wx:if="{{performance}}">
+<view wx:if="{{performanceYear}}" class="performance-total">{{performanceYear}} · {{i18n.t('年度合计', language)}}</view>
+<block wx:if="{{performanceRows.length}}">
+<view class="performance-day performance-labels"><text>{{i18n.t('课程类型', language)}}</text><text>{{i18n.t('授课节数', language)}}</text><text>{{i18n.t('到课人次', language)}}</text><text>{{i18n.t('本人登记实收', language)}}</text></view>
+<view wx:for="{{performanceRows}}" wx:key="type" class="performance-day performance-type {{performanceType === item.type ? 'chosen' : ''}}" data-type="{{item.type}}" bindtap="onPerformanceType" hover-class="tap-feedback">
+<text>{{performanceType === item.type ? '●' : '○'}} {{i18n.t(item.label, language)}}</text><text>{{item.taught}}</text><text>{{item.checkins}}</text><text>¥{{item.incomeText}}</text>
+</view>
+</block>
+<view wx:else class="performance-grid">
+<view><view class="performance-number">{{performance.taught}}</view>{{i18n.t('授课节数', language)}}</view>
+<view><view class="performance-number">{{performance.checkins}}</view>{{i18n.t('到课人次', language)}}</view>
+<view><view class="performance-number performance-income">¥{{performance.incomeText}}</view>{{i18n.t('本人登记实收', language)}}</view>
+</view>
+<block wx:if="{{performanceYear}}">
+<view class="performance-day performance-labels"><text>{{i18n.t('月份', language)}}</text><text>{{i18n.t('授课节数', language)}}</text><text>{{i18n.t('到课人次', language)}}</text><text>{{i18n.t('登记实收', language)}}</text></view>
+<view wx:for="{{performance.months}}" wx:key="month" class="performance-day month-row" data-month="{{item.month}}" bindtap="openPerformanceMonth" hover-class="tap-feedback">
+<text>{{item.month}} ›</text><text>{{item.taught}}</text><text>{{item.checkins}}</text><text>¥{{item.incomeText}}</text>
+</view>
+</block>
+<view wx:else class="performance-toggle" bindtap="togglePerformance" hover-class="tap-feedback">
+<text>{{i18n.t('每日明细', language)}}</text><text>{{performanceExpanded ? '−' : '＋'}}</text>
+</view>
+<block wx:if="{{!performanceYear && performanceExpanded}}">
+<view class="performance-day performance-labels" wx:if="{{performance.days.length}}"><text>{{i18n.t('统计日期', language)}}</text><text>{{i18n.t('授课节数', language)}}</text><text>{{i18n.t('到课人次', language)}}</text><text>{{i18n.t('登记实收', language)}}</text></view>
+<view class="performance-day" wx:for="{{performance.days}}" wx:key="date"><text>{{item.date}}</text><text>{{item.taught}}</text><text>{{item.checkins}}</text><text>¥{{item.incomeText}}</text></view>
+<view class="card-desc" wx:if="{{!performance.days.length}}">{{i18n.t('该月暂无记录', language)}}</view>
+<view class="card-desc">{{i18n.t('已结束且有人到课的排课计一节。独立人工核销只计人次。实收按本人登记日期统计，已扣除撤销记录。', language)}}</view>
+</block>
+</block>
+</view>
 <view class="card">
 <view class="section-title">{{i18n.f('常用操作', [], language)}}</view>
 <view class="workspace-action-grid">

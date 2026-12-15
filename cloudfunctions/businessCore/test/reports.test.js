@@ -148,3 +148,104 @@ test('跟进和经营报表仅查询门店相关数据，非归属客户按未�
   assert.equal(report.data.summary.checkins, 1)
   assert.equal(reads.includes('user_asset'), false)
 })
+
+test('教练业绩仅汇总本人跨店授课、核销人次和登记实收，日期按北京时间划分', async () => {
+  const f = await fixture(2)
+  const day = '2025-01-01'
+  const lesson = { start_time: day + ' 10:00:00', end_time: day + ' 11:00:00' }
+  f.schedule('s1', lesson)
+  f.booking('attended')
+  f.booking('second', { user_id: 'c2', status: '2' })
+  f.booking('absent', { status: 5 })
+  for (const [id, fields] of Object.entries({
+    away: { store_id: 'other', class_type: 2 }, manual: { manual_only: true },
+    cancelled: { status: 4 }, foreign: { coach_id: 'other' },
+  })) {
+    f.schedule(id, { ...lesson, ...fields })
+    f.booking('b-' + id, { schedule_id: id })
+  }
+  f.schedule('empty', lesson)
+  f.payment('cash', { created_at: new Date('2024-12-31T16:00:00Z'), offline_amount: '19.90' })
+  f.payment('away', { asset_type: '2', created_at: '2025-01-31 23:59:59', store_id: 'other', offline_amount: '0.10' })
+  f.payment('old', { created_at: '2024-12-31T15:59:59Z' })
+  f.payment('foreign', { created_at: lesson.start_time, operator_id: 'other' })
+  f.payment('void', { created_at: lesson.start_time, reversed: true })
+  f.payment('gift', { created_at: lesson.start_time, offline_amount: 0 })
+  const result = await f.call('getOwnCoachPerformance', { month: '2025-01', coachId: 'other', operatorId: 'other', storeId: 'other' })
+  assert.equal(result.success, true, result.message)
+  const { byType, ...all } = result.data
+  assert.deepEqual(byType.group.days, [{ date: day, taught: 1, checkins: 3, incomeText: '19.90' }])
+  assert.deepEqual(byType.private.days, [
+    { date: '2025-01-31', taught: 0, checkins: 0, incomeText: '0.10' },
+    { date: day, taught: 1, checkins: 1, incomeText: '0.00' },
+  ])
+  assert.equal(byType.unknown, undefined)
+  assert.deepEqual(all, { month: '2025-01', taught: 2, checkins: 4, incomeText: '20.00', days: [
+    { date: '2025-01-31', taught: 0, checkins: 0, incomeText: '0.10' },
+    { date: '2025-01-01', taught: 2, checkins: 4, incomeText: '19.90' },
+  ] })
+})
+test('会员不能读取业绩，管理员和兼任教练的管理员可查看本人业绩，查询失败不展示零业绩', async () => {
+  const f = await fixture(1)
+  const read = month => f.call('getOwnCoachPerformance', { month })
+  assert.equal((await read('2025-01')).code, 'FORBIDDEN')
+  const actor = f.state.collections.get('app_user').get(f.operator)
+  actor.role = 3
+  f.payment('own', { created_at: '2025-01-11 10:00:00' })
+  f.payment('foreign', { operator_id: 'another', created_at: '2025-01-11 10:00:00' })
+  assert.equal((await read('2025-01')).data.incomeText, '100.00')
+  actor.roles = ['client', 'coach', 'admin']
+  assert.equal((await read('2025-02')).data.incomeText, '0.00')
+  for (const month of ['2025-13', '2025-02-02', '2099-01', null]) assert.equal((await read(month)).success, false)
+  const restore = failCollectionReads(f.state, 'user_asset_log', 'timeout')
+  assert.equal((await read('2025-01')).success, false)
+  restore()
+})
+
+test('个人全年按北京时间分月并补零，跨年、闰日、其他操作员和撤销记录不影响合计', async () => {
+  const f = await fixture(2)
+  const read = payload => f.call('getOwnCoachPerformance', payload)
+  f.payment('jan', { created_at: new Date('2023-12-31T16:00:00Z'), offline_amount: '10.01' })
+  f.payment('leap', { created_at: '2024-02-29 23:59:59', offline_amount: '0.09' })
+  f.payment('next', { created_at: '2024-12-31T16:00:00Z' })
+  f.payment('other', { created_at: '2024-03-01 00:00:00', operator_id: 'other' })
+  f.payment('void', { created_at: '2024-04-01 00:00:00', reversed: true })
+  f.schedule('s1', { start_time: '2024-02-29 10:00:00', end_time: '2024-02-29 11:00:00' })
+  f.booking('b1'); f.booking('b2', { user_id: 'c2' })
+  const report = (await read({ year: '2024', coachId: 'other' })).data
+  assert.equal(report.months.length, 12)
+  assert.deepEqual(report.months[0], { month: '2024-12', taught: 0, checkins: 0, incomeText: '0.00' })
+  assert.deepEqual(report.months[10], { month: '2024-02', taught: 1, checkins: 2, incomeText: '0.09' })
+  assert.equal(report.incomeText, '10.10')
+  assert.equal(report.taught, 1)
+  assert.equal(report.checkins, 2)
+  for (const item of report.months) {
+    const { days, byType, ...single } = (await read({ month: item.month })).data
+    assert.deepEqual(item, single)
+    for (const type of ['group', 'private']) {
+      const { days, ...totals } = byType[type]
+      assert.deepEqual(report.byType[type].months.find(row => row.month === item.month), { month: item.month, ...totals })
+    }
+  }
+  const current = businessDate().slice(0, 7)
+  const live = (await read({ year: current.slice(0, 4) })).data
+  assert.equal(live.months[0].month, current)
+  assert.equal(live.months.length, Number(current.slice(5)))
+  for (const year of ['2024-01', '2099', {}, '']) assert.equal((await read({ year })).success, false)
+})
+
+test('业绩优先按收款课种，旧记录回查套餐，仍缺失课种的收款与授课单列', async () => {
+  const f = await fixture(2)
+  const created_at = '2024-06-02 12:00:00'
+  f.state.collections.get('biz_package').set('p', { _id: 'p', is_deleted: false, asset_type: 2 })
+  f.payment('legacy', { created_at, asset_type: null, ref_biz_id: 'p' })
+  f.payment('group', { created_at, asset_type: 1, ref_biz_id: 'p', offline_amount: '20.00' })
+  f.payment('missing', { created_at, asset_type: null, offline_amount: '1.01' })
+  f.schedule('s1', { start_time: created_at, end_time: '2024-06-02 13:00:00', class_type: null })
+  f.booking('b')
+  const report = (await f.call('getOwnCoachPerformance', { year: '2024' })).data
+  assert.equal(report.incomeText, '121.01')
+  assert.equal(report.byType.group.incomeText, '20.00')
+  assert.equal(report.byType.private.months[6].incomeText, '100.00')
+  assert.deepEqual(report.byType.unknown.months[6], { month: '2024-06', taught: 1, checkins: 1, incomeText: '1.01' })
+})

@@ -65,3 +65,5 @@
 .nickname-cancel,.nickname-confirm{flex:1;display:flex;align-items:center;justify-content:center;min-height:86rpx;margin:0;padding:0 18rpx;border-radius:16rpx;font-size:26rpx;line-height:1.2;font-weight:600}
 .nickname-cancel{border:1rpx solid #dfe2d8;background:#f6f6f0;color:#20251f}
 .nickname-confirm{background:linear-gradient(180deg,#cf4b32 0%,#bf3f28 100%);color:#fff;box-shadow:0 10rpx 22rpx rgba(199,69,45,.22)}
+
+.performance-entry{display:flex;align-items:center;gap:16rpx;border-left:6rpx solid #c7452d}
