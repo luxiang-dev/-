@@ -1,0 +1,12 @@
+<template name="share-preview">
+  <view class="page-shell">
+    <view class="page-header art-header">
+      <image class="art-header-photo" src="{{preview.imageUrl}}" mode="aspectFill" aria-hidden="true" />
+      <view class="art-header-shade"></view>
+      <view class="art-header-content">
+        <view class="page-title">{{preview.title}}</view>
+        <view class="page-subtitle">{{preview.description}}</view>
+      </view>
+    </view>
+  </view>
+</template>

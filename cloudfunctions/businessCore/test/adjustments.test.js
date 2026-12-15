@@ -89,6 +89,7 @@ test('退课中途失败回滚本批并保留进度，恢复后可继续', async
 })
 test('撤销预约到场或缺席只恢复待核销，不额外退款；旧请求不能撤销后来再次核销', async () => {
   const f = await fixture(), booked = await f.call('createBooking', { scheduleId: 'slot' })
+  Object.assign(f.state.collections.get('biz_class_schedule').get('slot'), { start_time: f.format(-2), end_time: f.format(-1) })
   await f.call('writeOffBooking', { bookingId: booked.data.bookingId, status: 5 })
   const p = { id: booked.data.bookingId, kind: 'writeoff', version: 1, reason: '误点缺席' }
   assert.equal((await f.call('reverseOperation', p)).success, true)
@@ -164,7 +165,8 @@ test('新操作使用实际 CloudBase 事务可用的单文档接口，且每批
 
 test('已有核销的场次拒绝修改及取消，纠正后仍按人数校验', async () => {
   const f = await fixture(), booked = await f.call('createBooking', { scheduleId: 'slot' })
-  await f.call('writeOffBooking', { bookingId: booked.data.bookingId, status: 2 })
+  // 兼容旧版本在开课前已核销的记录。
+  Object.assign(f.state.collections.get('biz_booking').get(booked.data.bookingId), { status: 2, writeoff_version: 1 })
   let s = (await f.detail()).data.schedule
   const p = { classId: 'slot', version: s.version, reason: '调整', title: '课程', coachId: f.userId, startTime: f.format(26), endTime: f.format(27), capacity: 10 }
   assert.match((await f.call('updateCoachSchedule', p)).message, /已有核销/)
@@ -176,7 +178,7 @@ test('已有核销的场次拒绝修改及取消，纠正后仍按人数校验',
 
 test('后续派发延长有效期时，拒绝先撤销更早的派发；旧流水明确提示不可自动撤销', async () => {
   const f = await fixture()
-  f.state.collections.get('user_asset').get(f.userId + '_1').expiry_date = '2098-01-01'
+  f.state.collections.get('user_asset').get(f.userId + '_1').expiry_date = f.format(24).slice(0, 10)
   const first = await distribute(f), second = await distribute(f)
   assert.match((await f.call('reverseOperation', { id: first._id, kind: 'distribution', version: 0, reason: '误派发' })).message, /较新的派发/)
   assert.equal((await f.call('reverseOperation', { id: second._id, kind: 'distribution', version: 0, reason: '误派发' })).success, true)

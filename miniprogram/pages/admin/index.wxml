@@ -31,7 +31,7 @@
 <view class="metric-note">{{i18n.f('新增团课课时', [], language)}}</view>
 </view>
 <view class="metric-item">
-<view class="metric-label">{{i18n.f('专属训练', [], language)}}</view>
+<view class="metric-label">{{i18n.f('私教训练', [], language)}}</view>
 <view class="metric-value">{{pageData.auditOverview.addedPrivateLessons}}<text class="metric-unit">{{i18n.f('节', [], language)}}</text></view>
 <view class="metric-note">{{i18n.f('新增私教课时', [], language)}}</view>
 </view>

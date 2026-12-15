@@ -2,8 +2,9 @@
 <view class="page-shell locale-page locale-{{language}} records-page">
 <view class="page-header"><view class="eyebrow">{{i18n.f('训练安排与记录', [], language)}}</view><view class="page-title">{{i18n.f('全部预约', [], language)}}</view></view>
 <view class="record-filters"><button wx:for="{{filters}}" wx:key="value" class="record-filter {{filter === item.value ? 'active' : ''}}" data-filter="{{item.value}}" bindtap="onFilter" disabled="{{cancellingBookingId}}">{{i18n.t(item.label, language)}}</button></view>
-<page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
-<view wx:if="{{!pageBusy && !runtime.isAuthenticated}}" class="card"><button class="primary-button" bindtap="goLogin">{{i18n.f('去登录', [], language)}}</button></view>
+<page-feedback language="{{language}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
+<block wx:if="{{pageBusy && !pageError && !records.length}}"><view class="card"><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view></view></block>
+<view wx:if="{{!pageBusy && !pageError && !runtime.isAuthenticated}}" class="card"><button class="primary-button" bindtap="goLogin">{{i18n.f('去登录', [], language)}}</button></view>
 <block wx:if="{{runtime.isAuthenticated}}">
 <view wx:if="{{!pageBusy && !pageError && !records.length}}" class="card empty-state"><view class="empty-state-title">{{i18n.f('暂无符合条件的预约', [], language)}}</view><navigator class="inline-link" url="/pages/booking/index">{{i18n.f('去预约训练 →', [], language)}}</navigator></view>
 <view wx:for="{{records}}" wx:key="id" class="card record-card">

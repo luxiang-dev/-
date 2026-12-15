@@ -209,7 +209,6 @@ function fixtures(page, search) {
     if (search.has('many')) data.pageData.coaches = Array.from({ length: 80 }, (_, index) => ({ id: index ? 'coach' + (index + 1) : 'coach', name: ['李教练', '王教练', '陈教练', '张教练'][index % 4] + (index > 3 ? ' ' + (index + 1) : ''), title: index % 2 ? '拳击与专项体能教练' : '泰拳与体能教练', avatarText: ['李', '王', '陈', '张'][index % 4], summaryText: '泰拳 · 体能 · 步法' }))
     data.pageData.privateCoachPreview = data.pageData.coaches.slice(0, 3)
     data.pageData.selectedCoach = data.pageData.coaches.find(coach => coach.id === data.filters.coachId) || null
-    data.pageData.filteredCoachOptions = data.pageData.coaches
     data.pageData.visibleCoachOptions = data.pageData.coaches.slice(0, 20)
     data.pageData.hasMoreCoachOptions = data.pageData.coaches.length > 20
     data.pageData.privateBusyTimes = [{ id: 'busy', timeRange: '14:00 - 15:30' }]
@@ -320,6 +319,7 @@ function fixtures(page, search) {
     const payments = [{ id: 'pay', userName: '陈一', packageName: '30 次专属训练', amountText: '6000.00', date: dateKey, payType: '微信', purchaseLabel: '续费', operatorName: '王管理员' }]
     data.report = { store: stores[0], startDate: data.startDate, endDate: data.endDate, incompleteRecords: 0, summary: { incomeText: '6800.00', payments: 3, renewals: 1, renewalText: '6000.00', checkins: 18, taught: 3 }, daily: [{ date: dateKey, incomeText: '6800.00', renewals: 1, checkins: 18, absences: 2, taught: 3 }], coaches: [{ id: 'coach', name: '李教练', scheduled: 4, cancelled: 1, taught: 3, checkins: 18, absences: 2, manualCheckins: 1, minutes: 270 }], payments }
     if (search.get('state') === 'empty') { data.followup.customers = []; data.followup.total = 0; data.report.coaches = []; data.report.payments = [] }
+    data.report.paymentCount = data.report.payments.length
     data.visibleCustomers = data.followup.customers; data.visiblePayments = data.report.payments
   }
   if (search.has('unlimited') && data.assetsDetail) data.assetsDetail.balances = data.assetsDetail.balances.map(a => ({ ...a, unlimited: true, unlimitedExpiry: '2027-03-30' }))

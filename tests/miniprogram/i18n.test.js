@@ -121,7 +121,7 @@ test('WXS 与 JavaScript 翻译结果一致，中文版本保持原文', () => {
     if (language === 'zh') assert.equal(text.translate(source, language), source)
   }
   for (const language of languages) {
-    assert.equal(module.exports.f('可用权益：团课 {0} 次 · 专属 {1} 次', [0, 12], language), text.format('可用权益：团课 {0} 次 · 专属 {1} 次', [0, 12], language))
+    assert.equal(module.exports.f('可用权益：团课 {0} 次 · 私教 {1} 次', [0, 12], language), text.format('可用权益：团课 {0} 次 · 私教 {1} 次', [0, 12], language))
     assert.equal(module.exports.t(0, language), '0')
     assert.equal(module.exports.t(null, language), '')
   }

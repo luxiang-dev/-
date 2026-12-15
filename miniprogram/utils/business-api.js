@@ -38,7 +38,7 @@ const actions = [
 'getAdminPackageManageData', 'getAdminStoreManageData', 'createUser', 'createPackage', 'createStore', 'updateStore',
 'updateStoreStatus', 'getCoachClassViewData', 'getCoachScheduleViewData', 'distributeAsset', 'createBooking',
 'createPrivateBooking', 'cancelBooking', 'writeOffBooking', 'createCoachSchedule', 'updateUserRole', 'updateUserStatus',
-'deleteUser', 'restoreUser', 'updateUserProfile', 'updatePackageStatus',
+'deleteUser', 'restoreUser', 'updateUserProfile', 'updatePackageStatus', 'updatePackageValidity',
 ]
 const api = {
 bootstrapCollections: rpc('bootstrap'),

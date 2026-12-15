@@ -15,11 +15,11 @@ function createDatabase() {
     return collections.get(name)
   }
 
-  function query(name, where = {}, offset = 0, size = Infinity, orders = []) {
+  function query(name, where = {}, offset = 0, size = Infinity, orders = [], fields) {
     function rows() {
       return [...getRecords(name).values()].filter(doc => Object.entries(where).every(([key, value]) => {
         if (value && value.range) return doc[key] >= value.min && doc[key] <= value.max
-        if (value && value.valuesIn) return value.valuesIn.includes(doc[key])
+        if (value && value.valuesIn) return Array.isArray(doc[key]) ? doc[key].some(item => value.valuesIn.includes(item)) : value.valuesIn.includes(doc[key])
         return doc[key] === value
       })).sort((a, b) => {
         for (const [key, direction] of orders) { const compare = a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0; if (compare) return direction === 'desc' ? -compare : compare }
@@ -28,11 +28,12 @@ function createDatabase() {
     }
     return {
       where: (nextWhere) => query(name, nextWhere),
-      skip: (next) => query(name, where, next, size, orders),
-      limit: (next) => query(name, where, offset, next, orders),
-      orderBy: (key, direction) => query(name, where, offset, size, orders.concat([[key, direction]])),
+      field: projection => query(name, where, offset, size, orders, projection),
+      skip: (next) => query(name, where, next, size, orders, fields),
+      limit: (next) => query(name, where, offset, next, orders, fields),
+      orderBy: (key, direction) => query(name, where, offset, size, orders.concat([[key, direction]]), fields),
       count: async () => ({ total: rows().length }),
-      get: async () => ({ data: rows().slice(offset, offset + size).map((doc) => ({ ...doc })) }),
+      get: async () => ({ data: rows().slice(offset, offset + size).map(doc => fields ? Object.fromEntries(Object.entries(doc).filter(([key]) => fields[key])) : { ...doc }) }),
       add: async ({ data }) => {
         if (state.insertError && state.insertError.id === data._id) throw state.insertError.error
         const records = getRecords(name)
@@ -139,7 +140,7 @@ function failCollectionReads(state, name, message) {
   const collection = state.db.collection
   function wrap(query) {
     const wrapped = { ...query, get: async () => { throw new Error(message) } }
-    for (const method of ['where', 'skip', 'limit', 'orderBy']) {
+    for (const method of ['where', 'skip', 'limit', 'orderBy', 'field']) {
       wrapped[method] = (...args) => wrap(query[method](...args))
     }
     return wrapped

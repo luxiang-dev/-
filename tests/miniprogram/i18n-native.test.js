@@ -72,7 +72,7 @@ test('门店详情、定位响应和编辑提示均有六种外语译文', () =>
 
 test('所有页面的实际微信编译渲染在七种语言及表单状态下不发生文字渲染异常', { skip: !fs.existsSync(wcc) }, () => {
   const files = pageNames.map(page => 'miniprogram/pages/' + page + '/index.wxml')
-  files.push('miniprogram/utils/i18n.wxs')
+  files.push('miniprogram/utils/i18n.wxs', 'miniprogram/templates/share-preview.wxml')
   const { context, errors } = compiledRuntime(files, root)
   for (const page of pageNames) for (const language of languages) for (const query of ['tab=records','tab=rule','editing=1','photos=1','editing=1&photos=1','editing=1&state=upload-error','editing=1&state=uploading','mixed=1', '', 'popup=1&expanded=1&invite=form', 'state=guest', 'popup=assets', 'mode=records', 'mode=records&popup=1', 'state=cancelled', 'mode=report', 'mode=report&state=empty', 'type=private&coach=coach&unlimited=1', 'type=private&state=pending', 'popup=1&unlimited=1&step=3', 'section=intro', 'section=photos&photos=1', 'type=private&many=1&expanded=1', 'popup=gallery', 'popup=gallery&state=empty', 'popup=gallery&state=error', 'popup=stores&distance=1', 'popup=stores&state=denied', 'popup=store-detail&distance=1', 'popup=store-detail&state=missing']) {
     const data = fixtures(page, new URLSearchParams(query))
@@ -83,6 +83,47 @@ test('所有页面的实际微信编译渲染在七种语言及表单状态下�
     assert.ok(contents(tree).length > 0, page + ' ' + language)
     assert.deepEqual(errors, [], page + ' ' + language + ' ' + query)
   }
+})
+
+test('分享单页用微信原生模板展示公开预览', { skip: !fs.existsSync(wcc) }, () => {
+  const pages = ['home', 'booking', 'coach'].map(page => 'miniprogram/pages/' + page + '/index.wxml')
+  const { context, errors } = compiledRuntime([...pages, 'miniprogram/templates/share-preview.wxml', 'miniprogram/utils/i18n.wxs'], root)
+  context.input = JSON.stringify({
+    language: 'zh',
+    sharePreview: { title: '分享卡片标题', description: '公开预览内容', imageUrl: '/images/gym-interior-1.jpg' },
+  })
+  const data = vm.runInContext('JSON.parse(input)', context)
+  for (const page of pages) assert.equal(contents(context.$gwx(page)(data, {})), '分享卡片标题公开预览内容', page)
+  assert.deepEqual(errors, [])
+})
+
+test('预约大厅原生模板按身份展示预约或名单核销操作', { skip: !fs.existsSync(wcc) }, () => {
+  const page = 'miniprogram/pages/booking/index.wxml'
+  const { context, errors } = compiledRuntime([page, 'miniprogram/templates/share-preview.wxml', 'miniprogram/utils/i18n.wxs'], root)
+  const render = context.$gwx(page)
+  for (const role of ['client', 'coach', 'admin']) {
+    const query = new URLSearchParams(role === 'client' ? 'type=group' : 'type=private')
+    const data = fixtures('booking', query)
+    data.language = 'zh'
+    data.runtime.role = role
+    data.runtime.isStaff = role !== 'client'
+    data.runtime.currentStore.name = '筛选门店'
+    data.pageData.schedules = [{ id: 'class', title: '今日训练测试', pendingCount: 3 }]
+    context.input = JSON.stringify(data)
+    const result = contents(render(vm.runInContext('JSON.parse(input)', context), {}))
+    assert.match(result, /今日训练测试/)
+    if (role === 'client') {
+      assert.match(result, /预约训练/)
+      assert.doesNotMatch(result, /名单与核销/)
+    } else {
+      assert.match(result, /待核销 3/)
+      assert.match(result, /名单与核销/)
+      assert.doesNotMatch(result, /选择预约教练/)
+    }
+    assert.ok(result.includes('筛选门店'))
+    assert.equal(result.includes('修改排课'), role !== 'client')
+  }
+  assert.deepEqual(errors, [])
 })
 
 test('报表页面、后台提示和导出表头在六种外语中都有译文', () => {
@@ -103,4 +144,31 @@ test('上传隐私授权组件在微信原生编译器中以七种语言完整�
     assert.ok(contents(tree).includes(text.translate('同意并继续', language)))
     assert.deepEqual(errors, [])
   }
+})
+
+test('首屏等待仅显示局部骨架，已有内容及错误状态不显示骨架', { skip: !fs.existsSync(wcc) }, () => {
+  const names = ['home', 'booking', 'bookings', 'profile', 'workspace']
+  const files = names.map(name => 'miniprogram/pages/' + name + '/index.wxml')
+  const { context, errors } = compiledRuntime([...files, 'miniprogram/templates/share-preview.wxml', 'miniprogram/utils/i18n.wxs'], root)
+  for (const [i, name] of names.entries()) {
+    const render = context.$gwx(files[i])
+    const data = fixtures(name, new URLSearchParams(''))
+    data.runtime = { ...data.runtime, isAuthenticated: true }
+    Object.assign(data, { pageBusy: true, pageError: '', hasPermission: true, records: [], bookingReady: false, workspaceReady: false, profileReady: false })
+    data.pageData = { ...data.pageData, packages: [], schedules: [], todayClasses: [], myBookings: [] }
+    function tree() {
+      context.input = JSON.stringify(data)
+      return render(vm.runInContext('JSON.parse(input)', context), {})
+    }
+    const loading = tree()
+    assert.match(JSON.stringify(loading), /loading-shape/, name)
+    assert.doesNotMatch(contents(loading), /这一天还没有安排训练|今天还没有安排训练|登录后解锁全部功能/)
+    Object.assign(data, { bookingReady: true, workspaceReady: true, profileReady: true, records: [{ id: 'loaded' }] })
+    data.pageData.packages = [{ id: 'loaded' }]
+    assert.doesNotMatch(JSON.stringify(tree()), /loading-shape/, name)
+    data.pageError = '加载失败'
+    data.pageBusy = false
+    assert.doesNotMatch(JSON.stringify(tree()), /loading-shape/, name)
+  }
+  assert.deepEqual(errors, [])
 })

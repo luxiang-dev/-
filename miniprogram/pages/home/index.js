@@ -2,6 +2,7 @@ const { showModal } = require('../../utils/interaction')
 const { showFeedback, redirectTo, setClipboardData, openLocation } = require('../../utils/interaction')
 const { getUserMessage } = require('../../utils/user-feedback')
 const withPageState = require('../../utils/page-state')
+const withPublicShare = require('../../utils/public-share')
 const businessApi = require('../../utils/business-api')
 const media = require('../../utils/profile-media')
 const { normalizeGallery } = require('../../utils/store-gallery')
@@ -16,7 +17,9 @@ heroNotice: safeData.notices && safeData.notices.length ? safeData.notices[0] : 
 function buildHomeCacheKey(runtime) {
 return 'home:' + (runtime && runtime.currentStore ? runtime.currentStore.id : 'default')
 }
-Page(withPageState({
+const shareCard = { title: 'ONE 泰拳格斗馆', imageUrl: '/images/gym-interior-1.jpg' }
+
+Page(withPageState(withPublicShare({
 data: {
 runtime: {},
 pageData: {},
@@ -31,7 +34,7 @@ locationDenied: false,
 locationError: '',
 },
 onShow() {
-this.syncPageData()
+return this.syncPageData({ reuse: true })
 },
 onHide() {
 this._locationRequest = (this._locationRequest || 0) + 1
@@ -42,7 +45,7 @@ hydratePageData(runtime) {
 const app = getApp()
 const cacheKey = buildHomeCacheKey(runtime)
 const cachedPageData = app.getViewCache(cacheKey)
-const pageData = cachedPageData || app.getHomePageData()
+const pageData = cachedPageData || (this._homeKey === cacheKey ? this.data.pageData : app.getHomePageData())
 this.setData({
 runtime: Object.assign({}, runtime, { stores: pageData.stores || runtime.stores }),
 pageData: decorateHomePageData(pageData),
@@ -51,7 +54,7 @@ pageLoading: false,
 this.updateStoreOptions()
 return Boolean(cachedPageData)
 },
-async syncPageData() {
+async syncPageData({ reuse = false } = {}) {
 const app = getApp()
 const initialRuntime = app.getRuntimeSnapshot()
 const hadCachedData = this.hydratePageData(initialRuntime)
@@ -61,21 +64,29 @@ if (!hadCachedData && !(this.data.pageData && this.data.pageData.currentStore)) 
 this.setData({ pageLoading: true })
 }
 try {
+// 首页是公开数据。会话恢复可能切换门店，只采用最终门店的结果。
+const load = async snapshot => {
+const cached = reuse && app.getViewCache(buildHomeCacheKey(snapshot), { maxAge: 60000 })
+if (cached) return { data: cached, cached: true }
+try {
+return { data: await businessApi.getHomeViewData({ storeId: snapshot.currentStore.id }) }
+} catch (error) { return { error } }
+}
+const initial = load(initialRuntime)
 const runtime = await app.getRuntimeSnapshotAsync()
 if (this._syncRequestId !== requestId) return
-const pageData = await businessApi.getHomeViewData({
-storeId: runtime.currentStore.id,
-})
-if (this._syncRequestId !== requestId) {
-return
-}
-app.setViewCache(buildHomeCacheKey(runtime), pageData)
+const result = await (runtime.currentStore.id === initialRuntime.currentStore.id ? initial : load(runtime))
+if (this._syncRequestId !== requestId) return
+if (result.error) throw result.error
+const pageData = result.data
+this._homeKey = buildHomeCacheKey(runtime)
+if (!result.cached) app.setViewCache(buildHomeCacheKey(runtime), pageData)
 this.setData({
 runtime: Object.assign({}, runtime, { stores: pageData.stores || runtime.stores }),
 pageData: decorateHomePageData(pageData),
 })
 app.globalData.stores = pageData.stores || []
-if (pageData.currentStore) app.switchStore(pageData.currentStore.id)
+if (pageData.currentStore && pageData.currentStore.id !== runtime.currentStore.id) app.switchStore(pageData.currentStore.id)
 this.updateStoreOptions()
 const tabbar = this.selectComponent('#tabbar')
 if (tabbar) tabbar.syncTabs()
@@ -87,11 +98,11 @@ this.setData({ pageError: getUserMessage(error, "加载失败，请重试") })
 const runtime = app.getRuntimeSnapshot()
 this.setData({
 runtime,
-pageData: decorateHomePageData(app.getViewCache(buildHomeCacheKey(runtime)) || app.getHomePageData()),
+pageData: this._homeKey === buildHomeCacheKey(runtime) ? this.data.pageData : decorateHomePageData(app.getViewCache(buildHomeCacheKey(runtime)) || app.getHomePageData()),
 })
 this.updateStoreOptions()
 } finally {
-this.setData({ pageLoading: false })
+if (this._syncRequestId === requestId && this.data.pageLoading) this.setData({ pageLoading: false })
 }
 },
 onSwitchStore(event) {
@@ -185,6 +196,15 @@ redirectTo({ url: '/pages/profile/index?section=bookings' })
 goIdentityQr() {
 redirectTo({ url: '/pages/profile/index?section=identity' })
 },
+onThumbnailError(event) {
+const { list, index, thumb } = event.currentTarget.dataset
+const rows = { gallery: this.data.pageData.galleryList, detail: this.data.storeDetail?.gallery, stores: this.data.storeOptions }[list]
+const item = rows && rows[index]
+const photo = list === 'stores' ? item?.gallery?.[0] : item
+if (!thumb || photo?.thumbUrl !== thumb) return
+const path = list === 'stores' ? 'storeOptions[' + index + '].gallery[0]' : (list === 'gallery' ? 'pageData.galleryList' : 'storeDetail.gallery') + '[' + index + ']'
+this.setData({ [path + '.thumbUrl']: '' })
+},
 onPreviewGallery(event) {
 const urls = (this.data.pageData.galleryList || []).map(item => item.url)
 if (urls.length) return media.previewPhotos(urls, urls[Number(event.currentTarget.dataset.index) || 0])
@@ -199,4 +219,8 @@ setClipboardData({ data: store.address, success: () => showFeedback({ title: '�
 showFeedback({ title: '门店尚未填写地址，请联系场馆', icon: 'none' })
 }
 },
-}))
+}, {
+  path: '/pages/home/index',
+  getCard: () => shareCard,
+  getPreview: () => ({ ...shareCard, description: '团体训练与一对一私教训练。' }),
+})))

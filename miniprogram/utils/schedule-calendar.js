@@ -35,9 +35,12 @@ date.setUTCDate(date.getUTCDate() + days)
 return date.toISOString().slice(0, 10)
 }
 function repeatDates(key, repeat) { return Array.from({ length: repeat ? 4 : 1 }, (_, i) => shiftDate(key, i * 7)) }
+function weekStart(key) {
+return shiftDate(key, -((parseDate(key).getUTCDay() + 6) % 7))
+}
 function calendar(plans, selected, type = 'all') {
 const date = parseDate(selected)
-const monday = shiftDate(selected, -((date.getUTCDay() + 6) % 7))
+const monday = weekStart(selected)
 const active = plans.filter((plan) => plan.status !== '已取消' && (type === 'all' || plan.type === type))
 const days = Array.from({ length: 7 }, (_, i) => {
 const key = shiftDate(monday, i)
@@ -50,4 +53,4 @@ return { days, dayPlans, weekRange: monday.slice(5).replace('-', '/') + ' — ' 
 function conflicts(plans, date, start, end, repeat) {
 return repeatDates(date, repeat).flatMap((key) => plans.filter((p) => p.status !== '已取消' && p.fullDate === key && p.startTime < end && p.endTime > start))
 }
-module.exports = { dateKey, fullDateKey, normalizePlan, parseDate, shiftDate, repeatDates, calendar, conflicts }
+module.exports = { weekStart, dateKey, fullDateKey, normalizePlan, parseDate, shiftDate, repeatDates, calendar, conflicts }

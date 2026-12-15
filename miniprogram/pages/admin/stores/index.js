@@ -166,8 +166,8 @@ for (const filePath of paths) {
 const uploaded = await media.uploadPhoto(filePath, this._galleryUserId, 'store')
 await media.sameUser(this._galleryUserId)
 const galleryDraft = this.data.galleryDraft.slice()
-if (replacing) galleryDraft[index] = { ...galleryDraft[index], url: uploaded.fileId, defaultTitle: false }
-else if (galleryDraft.length < 6) galleryDraft.push({ url: uploaded.fileId, title: '', defaultTitle: false })
+if (replacing) galleryDraft[index] = { ...galleryDraft[index], url: uploaded.fileId, thumbUrl: uploaded.thumbUrl, defaultTitle: false }
+else if (galleryDraft.length < 6) galleryDraft.push({ url: uploaded.fileId, thumbUrl: uploaded.thumbUrl, title: '', defaultTitle: false })
 this.setData({ galleryDraft })
 if (replacing) break
 }
@@ -181,7 +181,7 @@ this.setData({ galleryBusy: true, galleryError: '' })
 try {
 const runtime = await media.sameUser(this._galleryUserId)
 if (runtime.role !== 'admin') throw new Error('只有管理员可以更换门店图片')
-const result = await businessApi.updateStoreGallery({ targetStoreId: this.data.galleryStoreId, version: this.data.galleryVersion, gallery: this.data.galleryDraft.map(item => ({ url: item.url, title: item.title })) })
+const result = await businessApi.updateStoreGallery({ targetStoreId: this.data.galleryStoreId, version: this.data.galleryVersion, gallery: this.data.galleryDraft.map(item => ({ url: item.url, title: item.title, ...(item.thumbUrl ? { thumbUrl: item.thumbUrl } : {}) })) })
 const stores = this.data.pageData.stores.map(store => store.id === this.data.galleryStoreId ? { ...store, gallery: result.gallery, galleryVersion: result.version } : store)
 this.setData({ pageData: { ...this.data.pageData, stores }, showGalleryPopup: false, galleryStoreId: '', galleryDraft: [] })
 showFeedback({ title: '门店图片已保存', icon: 'success' })

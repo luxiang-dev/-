@@ -116,7 +116,7 @@ return
 app.setViewCache(buildProfileCacheKey(runtime), pageData)
 this.setData({
 runtime,
-pageData: decorateProfilePageData(pageData),
+profileReady: true, pageData: decorateProfilePageData(pageData),
 avatarText,
 })
 } catch (error) {
@@ -126,7 +126,7 @@ return
 this.setData({ pageError: getUserMessage(error, "加载失败，请重试") })
 this.setData({
 runtime,
-pageData: decorateProfilePageData(app.getProfilePageData()),
+pageData: this.data.profileReady ? this.data.pageData : decorateProfilePageData(app.getProfilePageData()),
 avatarText,
 })
 }
@@ -144,17 +144,18 @@ hydratePageData(runtime) {
 const app = getApp()
 if (!runtime || !runtime.isAuthenticated) {
 this.setData({
-runtime: runtime || {},
+runtime: runtime || {}, profileReady: false, pageData: {},
 })
 return false
 }
 const cacheKey = buildProfileCacheKey(runtime)
 const cachedPageData = app.getViewCache(cacheKey)
-const pageData = cachedPageData || app.getProfilePageData()
+const keep = this.data.profileReady && buildProfileCacheKey(this.data.runtime) === cacheKey
+const pageData = cachedPageData || (keep ? this.data.pageData : app.getProfilePageData())
 const avatarText = runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '人'
 const phone = String(runtime.userProfile.phone || '')
 this.setData({
-runtime,
+runtime, profileReady: Boolean(cachedPageData || keep),
 pageData: decorateProfilePageData(pageData),
 avatarText,
 maskedPhone: phone ? phone.slice(0, 3) + '****' + phone.slice(-4) : '未绑定',

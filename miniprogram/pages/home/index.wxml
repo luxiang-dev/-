@@ -1,11 +1,14 @@
 <wxs module="i18n" src="../../utils/i18n.wxs" />
+<import src="../../templates/share-preview.wxml" />
+<block wx:if="{{sharePreview}}"><template is="share-preview" data="{{preview: sharePreview}}" /></block>
+<block wx:else>
 <media-privacy id="mediaPrivacy" language="{{language}}"></media-privacy>
 <view class="page-shell locale-page locale-{{language}} home-page">
 <view class="home-masthead">
 <view class="home-brand"><text class="home-wordmark">ONE</text><text class="home-brand-caption">{{i18n.f('泰拳格斗馆', [], language)}}</text></view>
 <view class="home-store-trigger" bindtap="onOpenStorePicker" hover-class="tap-feedback"><text class="store-indicator"></text><text>{{i18n.t('选择门店', language)}}</text><text class="home-chevron">⌄</text></view>
 </view>
-<page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
+<page-feedback language="{{language}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
 <view class="home-hero">
 <image class="home-hero-image" src="{{pageData.galleryList[0].url || '/images/gym-interior-1.jpg'}}" mode="aspectFill"></image>
 <view class="home-hero-shade"></view>
@@ -22,17 +25,17 @@
 <view class="training-card-footer"><text>{{i18n.f('查看团课场次', [], language)}}</text><text aria-hidden="true">↗</text></view>
 </button>
 <button class="home-training-card training-private" data-type="private" bindtap="goBooking" hover-class="tap-feedback">
-<view class="training-title">{{i18n.f('专属训练', [], language)}}</view>
+<view class="training-title">{{i18n.f('私教训练', [], language)}}</view>
 <view class="training-card-footer"><text>{{i18n.f('选择预约教练', [], language)}}</text><text aria-hidden="true">↗</text></view>
 </button>
 </view>
 <view class="home-member-links"><view bindtap="goMySchedule" hover-class="tap-feedback"><text class="member-link-title">{{i18n.f('我的预约', [], language)}}</text><text class="member-link-desc">{{i18n.f('查看训练安排', [], language)}}</text><text class="member-link-arrow">›</text></view><view bindtap="goIdentityQr" hover-class="tap-feedback"><text class="member-link-title">{{i18n.f('到店身份码', [], language)}}</text><text class="member-link-desc">{{i18n.f('出示给场馆人员', [], language)}}</text><text class="member-link-arrow">›</text></view></view>
 <view wx:if="{{pageData.heroNotice}}" class="home-notice" bindtap="onBellTap" hover-class="tap-feedback"><view class="notice-dot"></view><text class="notice-copy">{{i18n.t(pageData.heroNotice, language)}}</text><text>›</text></view>
 <block wx:if="{{pageData.galleryList.length}}"><view class="home-section-head"><view class="section-heading">{{i18n.f('场馆实景', [], language)}}</view><view class="inline-link" data-index="0" bindtap="onPreviewGallery">{{i18n.f('查看实景 ↗', [], language)}}</view></view>
-<scroll-view class="facility-scroll" scroll-x="true" show-scrollbar="false"><view wx:for="{{pageData.galleryList}}" wx:key="url" class="facility-card" data-index="{{index}}" bindtap="onPreviewGallery" hover-class="tap-feedback"><image class="facility-image" src="{{item.url}}" mode="aspectFill" lazy-load="{{true}}"></image><view class="facility-caption"><text>{{item.title ? (item.defaultTitle ? i18n.t(item.title, language) : item.title) : i18n.f('场馆照片 {0}', [index + 1], language)}}</text></view></view></scroll-view></block>
+<scroll-view class="facility-scroll" scroll-x="true" show-scrollbar="false"><view wx:for="{{pageData.galleryList}}" wx:key="url" class="facility-card" data-index="{{index}}" bindtap="onPreviewGallery" hover-class="tap-feedback"><image class="facility-image" src="{{index === 0 ? item.url : item.thumbUrl || item.url}}" data-list="gallery" data-index="{{index}}" data-thumb="{{item.thumbUrl}}" binderror="onThumbnailError" mode="aspectFill" lazy-load="{{true}}"></image><view class="facility-caption"><text>{{item.title ? (item.defaultTitle ? i18n.t(item.title, language) : item.title) : i18n.f('场馆照片 {0}', [index + 1], language)}}</text></view></view></scroll-view></block>
 <view class="card home-pricing">
-<view class="collapsible-header" bindtap="onTogglePricing" hover-class="tap-feedback"><view><view class="section-heading">{{i18n.f('选择适合你的训练计划', [], language)}}</view><view class="page-caption">{{i18n.f('{0} 个套餐 · 到馆咨询', [pageData.packages.length || 0], language)}}</view></view><view class="collapse-toggle"><view class="collapse-chevron {{pricingExpanded ? 'expanded' : ''}}"></view></view></view>
-<view wx:if="{{pricingExpanded}}" class="pricing-list"><view wx:for="{{pageData.packages}}" wx:key="id" class="pricing-item"><view><view class="pricing-tag">{{i18n.t(item.type === 'private' ? '专属训练' : '团体训练', language)}}</view><view class="pricing-name">{{item.name}}</view><view class="pricing-meta">{{item.unlimited ? i18n.t('期限内无限次', language) : i18n.f('{0} 次训练', [item.lessons], language)}}</view></view><view class="pricing-price-wrap"><view class="pricing-price">¥{{item.price}}</view><view class="pricing-note">{{i18n.f('到馆购买', [], language)}}</view></view></view><view wx:if="{{!pageData.packages.length}}" class="empty-text">{{i18n.f('套餐整理中，欢迎到馆咨询', [], language)}}</view></view>
+<view class="collapsible-header" bindtap="onTogglePricing" hover-class="tap-feedback"><view><view class="section-heading">{{i18n.f('选择适合你的训练计划', [], language)}}</view><view wx:if="{{pageBusy && !pageData.packages.length}}" class="loading-shape loading-caption" aria-hidden="true"></view><view wx:else class="page-caption">{{i18n.f('{0} 个套餐 · 到馆咨询', [pageData.packages.length || 0], language)}}</view></view><view class="collapse-toggle"><view class="collapse-chevron {{pricingExpanded ? 'expanded' : ''}}"></view></view></view>
+<block wx:if="{{pricingExpanded && pageBusy && !pageData.packages.length}}"><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view></block><view wx:elif="{{pricingExpanded}}" class="pricing-list"><view wx:for="{{pageData.packages}}" wx:key="id" class="pricing-item"><view><view class="pricing-tag">{{i18n.t(item.type === 'private' ? '私教训练' : '团体训练', language)}}</view><view class="pricing-name">{{item.name}}</view><view class="pricing-meta">{{item.unlimited ? i18n.t('期限内无限次', language) : i18n.f('{0} 次训练', [item.lessons], language)}}</view></view><view class="pricing-price-wrap"><view class="pricing-price">¥{{item.price}}</view><view class="pricing-note">{{i18n.f('到馆购买', [], language)}}</view></view></view><view wx:if="{{!pageData.packages.length}}" class="empty-text">{{i18n.f('套餐整理中，欢迎到馆咨询', [], language)}}</view></view>
 </view>
 <app-tabbar id="tabbar" current="/pages/home/index"></app-tabbar>
 <view wx:if="{{storePickerVisible}}" class="store-picker-mask" bindtap="onCloseStorePicker">
@@ -43,7 +46,7 @@
 <scroll-view class="store-sheet-scroll" scroll-y="true">
 <block wx:if="{{!storeDetail}}">
 <view wx:for="{{storeOptions}}" wx:key="id" class="store-option-card" data-store-id="{{item.id}}" bindtap="onViewStore" hover-class="tap-feedback">
-<image wx:if="{{item.coverUrl}}" class="store-option-cover" src="{{item.coverUrl}}" mode="aspectFill"></image>
+<image wx:if="{{item.coverUrl}}" class="store-option-cover" src="{{item.gallery[0].thumbUrl || item.coverUrl}}" lazy-load="{{true}}" data-list="stores" data-index="{{index}}" data-thumb="{{item.gallery[0].thumbUrl}}" binderror="onThumbnailError" mode="aspectFill"></image>
 <view class="store-option-main"><view class="store-option-title-row"><view class="store-option-name">{{item.name}}</view><text wx:if="{{item.id === runtime.currentStore.id}}" class="store-current-label">{{i18n.f('当前选择', [], language)}}</text></view><view class="store-option-address">{{item.address || i18n.t('暂未填写地址', language)}}</view><view wx:if="{{item.businessHours}}" class="store-option-hours">{{item.businessHours}}</view><view class="store-option-bottom"><text wx:if="{{item.hasDistance}}" class="store-distance">{{i18n.f(item.distanceUnit === 'm' ? '约 {0} 米' : '约 {0} 公里', [item.distanceValue], language)}}</text><text wx:elif="{{!item.hasCoordinates}}" class="store-no-distance">{{i18n.f('位置待完善', [], language)}}</text><text class="store-detail-link">{{i18n.f('查看详情 ›', [], language)}}</text></view></view>
 </view>
 </block>
@@ -56,7 +59,7 @@
 <view class="store-info-section"><view class="store-info-title">{{i18n.f('门店位置', [], language)}}</view><view class="store-info-text">{{storeDetail.address || i18n.t('暂未填写地址', language)}}</view><map wx:if="{{storeDetail.hasCoordinates}}" class="store-detail-map" latitude="{{storeDetail.coordinates.latitude}}" longitude="{{storeDetail.coordinates.longitude}}" scale="16" circles="{{storeDetail.mapCircles}}" enable-scroll="{{false}}" enable-zoom="{{false}}"></map><view wx:else class="store-map-missing">{{i18n.f('门店尚未设置地图位置，暂无法计算距离。', [], language)}}</view><view class="button-row store-route-actions"><button class="secondary-button" bindtap="onCopyStoreAddress" disabled="{{!storeDetail.address}}">{{i18n.f('复制地址', [], language)}}</button><button class="secondary-button" bindtap="onOpenLocation" disabled="{{!storeDetail.hasCoordinates}}">{{i18n.f('地图导航', [], language)}}</button></view></view>
 <view wx:if="{{storeDetail.arrivalTips}}" class="store-info-section"><view class="store-info-title">{{i18n.f('到店指引', [], language)}}</view><view class="store-info-text">{{storeDetail.arrivalTips}}</view></view>
 <view wx:if="{{storeDetail.phone}}" class="store-info-section"><view class="store-info-title">{{i18n.f('联系电话', [], language)}}</view><view class="store-phone-row"><text>{{storeDetail.phone}}</text><button class="store-phone-button" bindtap="onCallStore">{{i18n.f('拨打电话', [], language)}}</button></view></view>
-<view wx:if="{{storeDetail.gallery.length > 1}}" class="store-info-section"><view class="store-info-title">{{i18n.f('场馆实景', [], language)}}</view><view class="store-detail-gallery"><image wx:for="{{storeDetail.gallery}}" wx:key="url" src="{{item.url}}" mode="aspectFill" data-index="{{index}}" bindtap="onPreviewStorePhoto"></image></view></view>
+<view wx:if="{{storeDetail.gallery.length > 1}}" class="store-info-section"><view class="store-info-title">{{i18n.f('场馆实景', [], language)}}</view><view class="store-detail-gallery"><image wx:for="{{storeDetail.gallery}}" wx:key="url" src="{{index === 0 ? item.url : item.thumbUrl || item.url}}" lazy-load="{{true}}" data-list="detail" data-thumb="{{item.thumbUrl}}" binderror="onThumbnailError" mode="aspectFill" data-index="{{index}}" bindtap="onPreviewStorePhoto"></image></view></view>
 </view>
 </block>
 </scroll-view>
@@ -64,3 +67,4 @@
 </view>
 </view>
 </view>
+</block>

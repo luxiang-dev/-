@@ -46,8 +46,8 @@ const isCoach = roles.includes('coach'), isAdmin = roles.includes('admin')
 if (roleFilter === '1' && (isCoach || isAdmin)) return false
 if (roleFilter === '2' && !isCoach) return false
 if (roleFilter === '3' && !isAdmin) return false
-if (statusFilter === 'deleted') { if (!item.isDeleted) return false }
-else if (statusFilter !== 'all' && Number(item.status) !== Number(statusFilter)) return false
+if (Boolean(item.isDeleted) !== (statusFilter === 'deleted')) return false
+if (statusFilter !== 'deleted' && statusFilter !== 'all' && Number(item.status) !== Number(statusFilter)) return false
 if (!searchText) {
 return true
 }
@@ -96,6 +96,7 @@ this.syncPageData()
 onHide() { if (this._searchTimer) clearTimeout(this._searchTimer); this.onCloseAssets() },
 onUnload() { if (this._searchTimer) clearTimeout(this._searchTimer); this.onCloseAssets() },
 async syncPageData() {
+if (this._searchTimer) { clearTimeout(this._searchTimer); this._searchTimer = null }
 const app = getApp()
 const initialRuntime = app.getRuntimeSnapshot()
 if (!initialRuntime.isAuthenticated || initialRuntime.role !== 'admin') {
@@ -187,7 +188,7 @@ icon: 'none',
 },
 hydratePageData(runtime) {
 const app = getApp()
-if (!runtime || !runtime.isAuthenticated || runtime.role !== 'admin') {
+if (!runtime || !runtime.isAuthenticated || runtime.role !== 'admin' || this.data.keyword || this.data.roleFilter !== 'all' || this.data.statusFilter !== 'all') {
 return false
 }
 const cachedPageData = app.getViewCache(ADMIN_USERS_CACHE_KEY + ':' + runtime.userProfile.id)
@@ -223,7 +224,7 @@ this.setData(next)
 },
 onReachBottom() { this.onLoadMoreUsers() },
 async onLoadMoreUsers() {
-if (!this.data.hasPermission || !this.data.hasMore || this.data.loading || this.data.loadingMore || this.data.pageBusy || this.data.pageError) return
+if (this._searchTimer || !this.data.hasPermission || !this.data.hasMore || this.data.loading || this.data.loadingMore || this.data.pageBusy || this.data.pageError) return
 const requestId = this._syncRequestId
 this.setData({ loadingMore: true, moreError: '' })
 try {
@@ -255,30 +256,30 @@ if (this._syncRequestId === requestId) this.setData({ loadingMore: false })
 onRoleFilter(event) {
 const value = event.currentTarget.dataset.value
 this.refreshVisibleUsers({ roleFilter: value })
-if (this.data.hasMore) this.syncPageData()
+return this.syncPageData()
 },
 onStatusFilter(event) {
 const value = event.currentTarget.dataset.value
-const switchDeleted = value === 'deleted' || this.data.statusFilter === 'deleted'
 this.refreshVisibleUsers({ statusFilter: value })
-if (switchDeleted || this.data.hasMore) this.syncPageData()
+return this.syncPageData()
 },
 onResetFilters() {
-const wasDeleted = this.data.statusFilter === 'deleted'
-const needSync = wasDeleted || this.data.hasMore
+if (this._searchTimer) clearTimeout(this._searchTimer)
 this.refreshVisibleUsers({ keyword: '', roleFilter: 'all', statusFilter: 'all' })
-if (needSync) this.syncPageData()
+return this.syncPageData()
 },
 onKeywordInput(event) {
 const keyword = event.detail.value || ''
-this.refreshVisibleUsers({ keyword })
-if (this.data.hasMore) {
+if (keyword === this.data.keyword) return
+this._syncRequestId = (this._syncRequestId || 0) + 1
+this.refreshVisibleUsers({ keyword, loadingMore: false })
 if (this._searchTimer) clearTimeout(this._searchTimer)
-this._searchTimer = setTimeout(() => { this.syncPageData() }, 250)
-}
+this._searchTimer = setTimeout(() => { this._searchTimer = null; this.syncPageData() }, 250)
 },
 onClearKeyword() {
+if (this._searchTimer) clearTimeout(this._searchTimer)
 this.refreshVisibleUsers({ keyword: '' })
+return this.syncPageData()
 },
 onViewCourseRecords(event) {
 if (!this.data.hasPermission || this.data.creatingUser || this.data.submittingUserId) return
@@ -390,7 +391,7 @@ return
 }
 const userId = event.currentTarget.dataset.userId
 const targetUser = (this.data.pageData.users || []).find((item) => item.id === userId)
-if (!targetUser) return
+if (!targetUser || targetUser.isDeleted) return
 const roles = userRoles(targetUser)
 const selectedRole = rolesMeta(roles)
 this.setData({
@@ -438,7 +439,7 @@ async onRestoreUser(event) {
 if (this.data.assetsUser || this.data.creatingUser || this.data.showCreatePopup || this.data.submittingUserId || this.data.pageBusy || this.data.pageError || !this.data.hasPermission) return
 const userId = event.currentTarget.dataset.userId
 const targetUser = (this.data.pageData.users || []).find((item) => item.id === userId)
-if (!targetUser) return
+if (!targetUser || !targetUser.isDeleted) return
 this.setData({ submittingUserId: targetUser.id })
 try {
 const confirmed = await confirmAction({
@@ -447,12 +448,15 @@ contentParts: [targetUser.name + ' · ' + (targetUser.phone || '') + '\n', { tex
 })
 if (!confirmed) return
 await businessApi.restoreUser({ targetUserId: targetUser.id })
+this.setData({ pageData: Object.assign({}, this.data.pageData, { users: this.data.pageData.users.filter((u) => u.id !== targetUser.id) }) })
+this.refreshVisibleUsers()
 showFeedback({ title: '账号已恢复正常', icon: 'success' })
 const app = getApp()
 app.removeViewCacheByPrefix('admin:')
 app.removeViewCacheByPrefix('booking:')
 app.removeViewCacheByPrefix('workspace:')
-this.syncPageData()
+app.removeViewCacheByPrefix('profile:')
+await this.syncPageData()
 } catch (error) {
 showFeedback({ title: getUserMessage(error, '恢复账号失败'), icon: 'none' })
 } finally {
@@ -463,21 +467,21 @@ async onToggleUserStatus(event) {
 if (this.data.assetsUser || this.data.creatingUser || this.data.showCreatePopup || this.data.submittingUserId || this.data.pageBusy || this.data.pageError || !this.data.hasPermission) return
 const userId = event.currentTarget.dataset.userId
 const targetUser = (this.data.pageData.users || []).find((item) => item.id === userId)
-if (!targetUser || targetUser.id === this.data.pageData.currentUserId) return
+if (!targetUser || targetUser.isDeleted || targetUser.id === this.data.pageData.currentUserId) return
 const nextStatus = Number(targetUser.status) === 1 ? 0 : 1
 this.setData({ submittingUserId: targetUser.id })
 try {
 const confirmed = await confirmAction({
-title: nextStatus === 0 ? '停用账号' : '正常账号',
+title: nextStatus === 0 ? '停用账号' : '启用账号',
 contentParts: [
 targetUser.name + ' · ' + (targetUser.phone || '') + '\n',
-{ text: nextStatus === 0 ? '此客户账号已停用，课时记录保留；当前无法预约或核销。' : '账号将恢复正常使用。' },
+{ text: nextStatus === 0 ? '停用后账号无法登录、预约或确认到场，已有权益和记录会保留。' : '账号将恢复正常使用。' },
 ],
 })
 if (!confirmed) return
 const result = await businessApi.updateUserStatus({ targetUserId: targetUser.id, nextStatus })
-const updatedUser = (result && result.user) || Object.assign({}, targetUser, { status: nextStatus, statusLabel: nextStatus === 1 ? '正常' : '停用' })
-this.setData({ pageData: Object.assign({}, this.data.pageData, { users: this.data.pageData.users.map((u) => u.id === targetUser.id ? updatedUser : u) }) })
+const updatedUser = (result && result.user) || { status: nextStatus, statusLabel: nextStatus === 1 ? '正常' : '停用' }
+this.setData({ pageData: Object.assign({}, this.data.pageData, { users: this.data.pageData.users.map((u) => u.id === targetUser.id ? Object.assign({}, u, updatedUser) : u) }) })
 this.refreshVisibleUsers()
 showFeedback({ title: nextStatus === 0 ? '账号已停用' : '账号已启用', icon: 'success' })
 const app = getApp()
@@ -496,7 +500,7 @@ async onDeleteUser(event) {
 if (this.data.assetsUser || this.data.creatingUser || this.data.showCreatePopup || this.data.submittingUserId || this.data.pageBusy || this.data.pageError || !this.data.hasPermission) return
 const userId = event.currentTarget.dataset.userId
 const targetUser = (this.data.pageData.users || []).find((item) => item.id === userId)
-if (!targetUser || targetUser.id === this.data.pageData.currentUserId) return
+if (!targetUser || targetUser.isDeleted || targetUser.id === this.data.pageData.currentUserId) return
 this.setData({ submittingUserId: targetUser.id })
 try {
 const confirmed = await confirmAction({

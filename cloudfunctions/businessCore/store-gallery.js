@@ -3,7 +3,7 @@ const { getUserMessage } = require('./user-feedback')
 const DEFAULT_GALLERY = ['拳台训练区', '力量与体能区', '沙袋训练区'].map((title, i) => ({ url: '/images/gym-interior-' + (i + 1) + '.jpg', title }))
 function galleryView(store) {
   const gallery = store && Array.isArray(store.home_gallery) ? store.home_gallery : DEFAULT_GALLERY
-  return gallery.map(item => ({ url: item.url, title: item.title, defaultTitle: DEFAULT_GALLERY.some(photo => photo.url === item.url && photo.title === item.title) }))
+  return gallery.map(item => ({ url: item.url, ...(item.thumbUrl ? { thumbUrl: item.thumbUrl } : {}), title: item.title, defaultTitle: DEFAULT_GALLERY.some(photo => photo.url === item.url && photo.title === item.title) }))
 }
 function invalid(message) { throw Object.assign(new Error(message), { code: 'INVALID_STORE_GALLERY' }) }
 module.exports = function createStoreGallery({ db, collections: C, cloud, getDocById, runBusinessTransaction, buildSuccess, buildFail }) {
@@ -15,10 +15,11 @@ module.exports = function createStoreGallery({ db, collections: C, cloud, getDoc
       const gallery = payload.gallery.map(item => {
         if (!item || typeof item.url !== 'string' || item.url.length > 500 || typeof item.title !== 'string' || item.title.trim().length > 40) invalid('图片说明最多40个字符，请检查图片和说明')
         if (!DEFAULT_GALLERY.some(photo => photo.url === item.url) && !item.url.startsWith('cloud://')) invalid('请使用上传的图片或默认场馆图片')
-        return { url: item.url, title: item.title.trim() }
+        if (item.thumbUrl && (!item.url.startsWith('cloud://') || item.thumbUrl !== item.url.replace(/\.[^./]+$/, '_thumb.jpg'))) invalid('请使用上传的图片或默认场馆图片')
+        return { url: item.url, title: item.title.trim(), ...(item.thumbUrl ? { thumbUrl: item.thumbUrl } : {}) }
       })
       if (new Set(gallery.map(item => item.url)).size !== gallery.length) invalid('同一张图片不能重复添加')
-      const files = gallery.map(item => item.url).filter(url => url.startsWith('cloud://'))
+      const files = gallery.flatMap(item => [item.url, item.thumbUrl]).filter(url => url && url.startsWith('cloud://'))
       if (files.length) {
         const result = await cloud.getTempFileURL({ fileList: files })
         if (!result.fileList || result.fileList.length !== files.length || result.fileList.some(file => file.status !== 0 || !file.tempFileURL)) invalid('图片上传未完成或已失效，请重新上传')
@@ -30,7 +31,13 @@ module.exports = function createStoreGallery({ db, collections: C, cloud, getDoc
         const current = (await getDocById(C.STORE, payload.targetStoreId, tx)).data
         if (!current || current.is_deleted) throw Object.assign(new Error('门店已不存在，请刷新门店列表'), { code: 'TARGET_STORE_NOT_FOUND' })
         // 保留其他管理员已保存到本门店的照片，新照片必须属于当前账号。
-        const retained = new Set(galleryView(current).map(item => item.url))
+        const previous = galleryView(current)
+        const retained = new Set(previous.flatMap(item => [item.url, item.thumbUrl]))
+        // 旧客户端只回传原图和标题时，沿用已保存的缩略图。
+        for (const item of gallery) {
+          const old = previous.find(photo => photo.url === item.url)
+          if (old && old.thumbUrl && !item.thumbUrl) item.thumbUrl = old.thumbUrl
+        }
         for (const file of files) if (!retained.has(file)) {
           try { validateFile(file, operator._id, cloud.getWXContext().ENV) } catch (_) { invalid('请重新上传当前账号选择的门店图片') }
         }

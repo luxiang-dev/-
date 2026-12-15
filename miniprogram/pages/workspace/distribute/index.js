@@ -3,14 +3,8 @@ const { t } = require('../../../utils/i18n')
 const withPageState = require('../../../utils/page-state')
 const businessApi = require('../../../utils/business-api')
 const { confirmAction, showFeedback, reLaunch } = require('../../../utils/interaction')
-function addDays(days) {
-const date = new Date()
-date.setDate(date.getDate() + days)
-return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0')
-}
-// 日期选择器的最小可选日期（今天）
-function todayStr() {
-return addDays(0)
+function businessDay(offset = 0) {
+return new Date(Date.now() + 28800000 + offset * 86400000).toISOString().slice(0, 10)
 }
 function buildDistributeCacheKey(runtime, keyword) {
 const storeId = runtime && runtime.currentStore && runtime.currentStore.id ? runtime.currentStore.id : 'default'
@@ -60,12 +54,9 @@ selectedMemberId: '',
 selectedMember: null,
 selectedPackageId: '',
 selectedPackage: null,
-startDate: todayStr(),
-expiryDate: '',
 amount: '',
 payType: '微信转账',
 remark: '',
-minExpiryDate: todayStr(),
 step: 1,
 packageType: 'all',
 visiblePackages: [],
@@ -75,7 +66,6 @@ receipt: null,
 searching: false,
 },
 onShow() {
-this.setData({ minExpiryDate: todayStr() })
 this.syncPageData()
 },
 onHide() {
@@ -125,6 +115,7 @@ app.setViewCache(buildDistributeCacheKey(runtime, this.data.keyword), normalized
 this.setData({
 runtime, pendingDistribution: wx.getStorageSync('distribution-pending:'+runtime.userProfile.id)||null,
 pageData: normalizedPageData,
+selectedPackage: normalizedPageData.packageOptions.find(p => p.id === this.data.selectedPackageId) || null,
 searching: false,
 })
 this.refreshPreview()
@@ -159,14 +150,15 @@ const member = this.data.selectedMember
 const pack = this.data.selectedPackage
 const previousCount = member && pack ? Number(pack.type === 'group' ? member.groupCount : member.privateCount) || 0 : 0
 const previousExpiry = member && pack ? (pack.unlimited ? (pack.type === 'group' ? member.groupUnlimitedExpiry : member.privateUnlimitedExpiry) : (pack.type === 'group' ? member.groupExpiry : member.privateExpiry)) : ''
-const currentCount = previousExpiry && previousExpiry < todayStr() ? 0 : previousCount
+const expiry = pack ? businessDay((pack.validDays || (pack.type === 'group' ? 180 : 365)) - 1) : ''
+const currentCount = previousExpiry && previousExpiry < businessDay() ? 0 : previousCount
 this.setData({
 visiblePackages: (this.data.pageData.packageOptions || []).filter((item) => this.data.packageType === 'all' || item.type === this.data.packageType),
 preview: {
 before: currentCount,
 unlimited: Boolean(pack && pack.unlimited), after: currentCount + (pack ? pack.lessons : 0),
-startDate: this.data.startDate || todayStr(),
-expiry: previousExpiry && previousExpiry > this.data.expiryDate ? previousExpiry : this.data.expiryDate,
+startDate: businessDay(),
+expiry: previousExpiry > expiry ? previousExpiry : expiry,
 amount: Number.isFinite(Number(this.data.amount)) ? Number(this.data.amount).toFixed(2) : '—',
 },
 })
@@ -226,21 +218,7 @@ this.setData({
 selectedPackageId: packageId,
 selectedPackage: targetPackage || null,
 amount: targetPackage ? String(targetPackage.price) : this.data.amount,
-startDate: this.data.startDate || todayStr(),
-expiryDate: this.data.expiryDate || addDays(180),
 })
-this.refreshPreview()
-},
-onStartDateChange(event) {
-if (this.data.submitting) return
-const startDate = event.detail.value
-const expiryDate = this.data.expiryDate && this.data.expiryDate < startDate ? startDate : this.data.expiryDate
-this.setData({ startDate, expiryDate })
-this.refreshPreview()
-},
-onExpiryDateChange(event) {
-if (this.data.submitting) return
-this.setData({ expiryDate: event.detail.value })
 this.refreshPreview()
 },
 onAmountInput(event) {
@@ -277,18 +255,6 @@ if (!this.data.selectedMemberId || !this.data.selectedPackageId) {
 showFeedback({ title: '请先选择学员和套餐', icon: 'none' })
 return
 }
-if (!this.data.expiryDate) {
-showFeedback({ title: '请设置课时到期日期', icon: 'none' })
-return
-}
-if (this.data.expiryDate < todayStr()) {
-showFeedback({ title: '到期日期不能早于今天', icon: 'none' })
-return
-}
-if (this.data.startDate && this.data.expiryDate < this.data.startDate) {
-showFeedback({ title: '到期日期不能早于开始日期', icon: 'none' })
-return
-}
 if (!/^\d+(\.\d{1,2})?$/.test(String(this.data.amount).trim())) {
 showFeedback({ title: '请输入有效实收金额，赠课可填 0', icon: 'none' })
 return
@@ -305,7 +271,7 @@ return
 const app = getApp()
 this.refreshPreview()
 const preview = Object.assign({}, this.data.preview)
-const snapshot = { memberId: member.id || this.data.selectedMemberId, packageId: targetPackage.id || this.data.selectedPackageId, startDate: this.data.startDate || todayStr(), expiryDate: this.data.expiryDate, amount: Number(this.data.amount), payType: this.data.payType, remark: this.data.remark, storeId: this.data.pageData.currentStore && this.data.pageData.currentStore.id }
+const snapshot = { memberId: member.id || this.data.selectedMemberId, packageId: targetPackage.id || this.data.selectedPackageId, amount: Number(this.data.amount), payType: this.data.payType, remark: this.data.remark, storeId: this.data.pageData.currentStore && this.data.pageData.currentStore.id }
 this.setData({ submitting: true })
 try {
 const confirmed = await confirmAction({ title: '确认派发', contentParts: [member.nickname + ' · ' + member.phone + '\n' + targetPackage.name + '\n', targetPackage.unlimited ? { text: '派发期限内无限次权益，次数余额保持不变。' } : { text: '增加 {0} 节{1}，预计余额 {2} 节', values: [targetPackage.lessons, t(targetPackage.typeLabel), preview.after] }, '\n', { text: '到账有效期 {0}', values: [preview.expiry] }, '\n', { text: '实收 ¥{0} · {1}', values: [preview.amount, t(snapshot.payType)] }] })
@@ -322,8 +288,7 @@ const pendingPayload = {
 userId: localPayload.memberId,
 storeId: snapshot.storeId || runtime.currentStore.id,
 packageId: localPayload.packageId,
-startDate: localPayload.startDate,
-expiryDate: localPayload.expiryDate,
+expectedValidDays: targetPackage.validDays,
 operatorId: runtime.userProfile.id,
 offlineAmount: localPayload.amount,
 payType: localPayload.payType,
@@ -336,6 +301,7 @@ const cloudResult = await businessApi.distributeAsset(pendingPayload)
 wx.removeStorageSync(pendingKey);this.setData({pendingDistribution:null})
 result = {
 ok: true,
+startDate: cloudResult && cloudResult.startDate || preview.startDate,
 expiry: cloudResult && cloudResult.expiryDate || preview.expiry,
 message: '已为' + member.nickname + '派发 ' + targetPackage.lessons + ' 节' + targetPackage.typeLabel,
 }
@@ -350,13 +316,11 @@ app.removeViewCacheByPrefix('admin:dashboard:')
 app.removeViewCacheByPrefix('admin:users')
 app.removeViewCacheByPrefix('profile:' + localPayload.memberId)
 this.setData({
-receipt: { name: member.nickname, phone: member.phone, packageName: targetPackage.name, unlimited: targetPackage.unlimited, lessons: targetPackage.lessons, typeLabel: targetPackage.typeLabel, amount: preview.amount, startDate: snapshot.startDate, expiry: result.expiry, payType: snapshot.payType },
+receipt: { name: member.nickname, phone: member.phone, packageName: targetPackage.name, unlimited: targetPackage.unlimited, lessons: targetPackage.lessons, typeLabel: targetPackage.typeLabel, amount: preview.amount, startDate: result.startDate, expiry: result.expiry, payType: snapshot.payType },
 selectedMemberId: '',
 selectedMember: null,
 selectedPackageId: '',
 selectedPackage: null,
-startDate: todayStr(),
-expiryDate: '',
 amount: '',
 payType: '微信转账',
 remark: '',

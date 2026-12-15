@@ -96,3 +96,21 @@ input,textarea{font-weight:400}
 .workspace-page,.dashboard-page{background:#f5f4ef}
 .workspace-page .stats-item,.dashboard-page .metric-item{background:#f7f7f2;border-color:#e4e6dc;border-top:4rpx solid #27372d}
 .dashboard-page .metric-item:first-child{background:#fdf6f3;border-color:#f0d7ce;border-top-color:#c7452d}
+
+/* 跟随内容布局的占位块，短请求结束前保持静止。 */
+@keyframes loadingPulse { 0%, 100% { opacity: .72; } 50% { opacity: .38; } }
+.loading-shape {
+  background: #e4e1d9;
+  border-radius: 12rpx;
+  height: 28rpx;
+  animation: loadingPulse 1.6s ease-in-out .25s infinite;
+}
+.loading-row { display:flex; align-items:center; gap:24rpx; padding:28rpx 0; }
+.loading-copy { flex:1; }
+.loading-copy .loading-shape + .loading-shape { margin-top:20rpx; width:62%; height:22rpx; }
+.loading-photo { width:116rpx; height:100rpx; border-radius:18rpx; }
+.loading-card { padding:24rpx; margin-top:24rpx; background:#fff; border-radius:24rpx; }
+.loading-card .loading-photo { width:100%; height:144rpx; }
+.loading-metrics { display:flex; gap:24rpx; padding:24rpx 0; }
+.loading-metrics .loading-shape { flex:1; height:94rpx; }
+.loading-caption { width:190rpx; height:24rpx; margin-top:12rpx; }

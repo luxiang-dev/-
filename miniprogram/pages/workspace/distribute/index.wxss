@@ -43,12 +43,7 @@
 .payment-grid{display:flex;flex-wrap:wrap;gap:12rpx;margin-top:16rpx}
 .payment-option{padding:16rpx 24rpx;background:#f6f6f0;border:1rpx solid #dfe2d8;border-radius:14rpx;font-size:24rpx;font-weight:600;color:#5a6156}
 .payment-option.selected{background:#fdf1ec;border-color:#c7452d;color:#c7452d}
-.date-range-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:14rpx}
-.expiry-picker{display:flex;justify-content:space-between;align-items:center;padding:22rpx 24rpx;background:#f6f6f0;border:1rpx solid #dfe2d8;border-radius:16rpx;margin-top:14rpx;font-size:26rpx;font-weight:600;color:#20251f}
-.range-picker{flex-direction:column;align-items:flex-start;gap:8rpx;margin-top:0;padding:18rpx 20rpx}
-.range-kicker{font-size:21rpx;color:#7c8276;font-weight:600}
-.range-val{font-size:26rpx;color:#20251f;font-weight:700;font-variant-numeric:tabular-nums}
-.expiry-picker text{font-size:23rpx;color:#c7452d;font-weight:600}
+
 .review-card{background:#edf0e7;border-color:#dce2d4}
 .balance-preview{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin:22rpx 0 26rpx;padding:22rpx;border-radius:18rpx;background:#fff}
 .balance-number{font-size:46rpx;font-weight:700;color:#20251f;font-variant-numeric:tabular-nums}

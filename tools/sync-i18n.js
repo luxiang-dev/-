@@ -27,25 +27,76 @@ for (const [source, [template, params = []]] of Object.entries(require('../minip
   }))
 }
 const keys = Object.keys(catalog)
-const patterns = Object.keys(catalog).filter(key => /\{\d+\}/.test(key)).map(key => ({ key:keys.indexOf(key), parts: key.split(/\{\d+\}/), slots: [...key.matchAll(/\{(\d+)\}/g)].map(match => Number(match[1])) }))
+const patterns = keys.filter(key => /\{\d+\}/.test(key)).map(key => [
+  keys.indexOf(key), key.split(/\{\d+\}/), [...key.matchAll(/\{(\d+)\}/g)].map(match => Number(match[1])),
+])
 const fragments = Object.keys(catalog).filter(key => key.length >= 2 && !/\{\d+\}/.test(key)).sort((a, b) => b.length - a.length)
-// 只为重复长译文建立共享词表，避免短词索引反而增大包体。
-const rowsForPool=keys.map(k=>catalog[k]),counts=new Map()
-for(const word of rowsForPool.flat()) counts.set(word,(counts.get(word)||0)+1)
-const words=[...counts].filter(([w,n])=>n>1&&(n-1)*Buffer.byteLength(JSON.stringify(w))>n*5+Buffer.byteLength(JSON.stringify(w))*0.1).map(([w])=>w)
-const wordIndex=new Map(words.map((w,i)=>[w,i]))
-const compactRows=rowsForPool.map(row=>row.map(word=>wordIndex.has(word)?wordIndex.get(word):word))
-let body = `var keys = ${JSON.stringify(keys)};
-var words = ${JSON.stringify(words)};
-var values = ${JSON.stringify(compactRows)};
-var catalog = {};
-for(var c=0;c<keys.length;c++) { var row=[]; for(var v=0;v<values[c].length;v++) row.push(typeof values[c][v] === 'number' ? words[values[c][v]] : values[c][v]); catalog[keys[c]]=row; }
+// 按语言分块。每个引用由 ~、两位回溯距离和一位长度组成，禁止重叠复制。
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+const blockSize = 256
+function pack(input) {
+  if (input.includes('~')) throw new Error('Reserved translation marker ~')
+  const positions = new Map()
+  let output = ''
+  for (let i = 0; i < input.length;) {
+    const candidates = positions.get(input.slice(i, i + 3)) || []
+    let length = 0, distance = 0
+    for (let j = candidates.length - 1; j >= 0; j--) {
+      const start = candidates[j]
+      if (i - start > 4095) break
+      let n = 0
+      while (n < 63 && start + n < i && i + n < input.length && input[start + n] === input[i + n]) n++
+      if (n > length) { length = n; distance = i - start }
+    }
+    if (length >= 3 && Buffer.byteLength(input.slice(i, i + length)) > 4) {
+      output += '~' + alphabet[distance >> 6] + alphabet[distance % 64] + alphabet[length]
+    } else {
+      output += input[i]
+      length = 1
+    }
+    for (const end = i + length; i < end; i++) {
+      const prefix = input.slice(i, i + 3)
+      if (!positions.has(prefix)) positions.set(prefix, [])
+      positions.get(prefix).push(i)
+    }
+  }
+  return output
+}
+const blocks = []
+for (let i = 0; i < keys.length; i += blockSize) {
+  for (let lang = 0; lang < 6; lang++) {
+    const phrases = keys.slice(i, i + blockSize).map(key => catalog[key][lang])
+    if (phrases.some(value => value.includes('|'))) throw new Error('Reserved translation separator')
+    blocks.push(pack(phrases.join('|')))
+  }
+}
+const ids = Object.fromEntries(keys.map((key, i) => [key, i + 1]))
+let body = `var catalog = ${JSON.stringify(ids)};
+var blocks = ${JSON.stringify(blocks)};
+var alphabet = '${alphabet}';
+var decoded = {};
 var indexes = { en: 0, fr: 1, th: 2, de: 3, ja: 4, hi: 5 };
-var patterns = ${JSON.stringify(patterns)};
-var fragmentIndexes = ${JSON.stringify(fragments.map(k=>keys.indexOf(k)))};
-var fragments = [];
-for(var c=0;c<fragmentIndexes.length;c++) fragments.push(keys[fragmentIndexes[c]]);
-function exact(text, language) { var values = catalog[text]; return values ? values[indexes[language]] : text; }
+var patterns = ${JSON.stringify(patterns.map(([i, parts, slots]) => [keys[i], parts, slots]))};
+var fragments = ${JSON.stringify(fragments)};
+function unpack(input) {
+  var chunks = input.split('~');
+  var output = chunks[0];
+  for (var i = 1; i < chunks.length; i++) {
+    var chunk = chunks[i];
+    var distance = alphabet.indexOf(chunk.charAt(0)) * 64 + alphabet.indexOf(chunk.charAt(1));
+    var start = output.length - distance;
+    output = output + output.slice(start, start + alphabet.indexOf(chunk.charAt(2))) + chunk.slice(3);
+  }
+  return output.split('|');
+}
+function exact(text, language) {
+  var id = catalog[text] - 1;
+  if (!(id >= 0)) return text;
+  var offset = id % ${blockSize};
+  var block = (id - offset) / ${blockSize} * 6 + indexes[language];
+  if (!decoded[block]) decoded[block] = unpack(blocks[block]);
+  return decoded[block][offset];
+}
 function format(text, values, language) {
   var result = language === 'zh' || indexes[language] === undefined ? text : exact(text, language);
   for (var i = 0; i < values.length; i++) result = result.split('{' + i + '}').join(values[i] === undefined || values[i] === null ? '' : '' + values[i]);
@@ -57,15 +108,15 @@ function translate(value, language) {
   if (catalog[text]) return exact(text, language);
   // 模板中的参数始终保持原文，避免翻译客户、门店和课程名称。
   for (var p = 0; p < patterns.length; p++) {
-    var pattern = patterns[p]; var parts = pattern.parts;
+    var pattern = patterns[p]; var parts = pattern[1]; var slots = pattern[2];
     if (text.indexOf(parts[0]) !== 0) continue;
     var pos = parts[0].length; var params = []; var valid = true;
     for (var n = 1; n < parts.length; n++) {
       var end = parts[n] ? text.indexOf(parts[n], pos) : text.length;
       if (end < pos) { valid = false; break; }
-      params[pattern.slots[n - 1]] = text.slice(pos, end); pos = end + parts[n].length;
+      params[slots[n - 1]] = text.slice(pos, end); pos = end + parts[n].length;
     }
-    if (valid && pos === text.length) return format(keys[pattern.key], params, language);
+    if (valid && pos === text.length) return format(pattern[0], params, language);
   }
   // 弹窗等复合提示保留姓名和日期，只翻译已知的提示片段。
   var output = ''; var remaining = text;
@@ -89,11 +140,13 @@ function list(values, field, language) {
   return output;
 }
 `
-// WXS 使用静态索引，并在取值时解析词表，避免每次模板运行重建数千条译文。
-let wxsBody=body.slice(body.indexOf('function exact'))
-wxsBody=wxsBody.replace('return values ? values[indexes[language]] : text;',"var word=values ? values[indexes[language]] : text; return typeof word === 'number' ? words[word] : word;").replace('keys[pattern.key]','pattern.key')
-wxsBody='var catalog = '+JSON.stringify(Object.fromEntries(keys.map((key,i)=>[key,compactRows[i]])))+';\nvar words = '+JSON.stringify(words)+';\nvar indexes = { en:0,fr:1,th:2,de:3,ja:4,hi:5 };\nvar patterns = '+JSON.stringify(patterns.map(p=>({...p,key:keys[p.key]})))+';\nvar fragments = '+JSON.stringify(fragments)+';\n'+wxsBody
 body = body.split('\n').map(line => line.trim()).filter(line => !line.startsWith('//')).join('\n')
+// 在覆盖生成文件前逐条验证解压结果，包括动态提示和别名。
+const runtime = {}
+require('node:vm').runInNewContext(body, runtime)
+for (const key of keys) for (const [lang, index] of Object.entries(runtime.indexes)) {
+  if (runtime.exact(key, lang) !== catalog[key][index]) throw new Error('Translation mismatch: ' + key + ' ' + lang)
+}
 fs.writeFileSync(path.join(mini, 'utils/i18n-text.js'), '// Generated by tools/sync-i18n.js\n' + body + '\nmodule.exports = { translate: translate, format: format, list: list };\n')
-fs.writeFileSync(path.join(mini, 'utils/i18n.wxs'), '// Generated by tools/sync-i18n.js\n' + wxsBody + '\nmodule.exports = { t: translate, f: format, list: list };\n')
+fs.writeFileSync(path.join(mini, 'utils/i18n.wxs'), '// Generated by tools/sync-i18n.js\n' + body + '\nmodule.exports = { t: translate, f: format, list: list };\n')
 console.log('Synced ' + Object.keys(catalog).length + ' phrases in 7 languages')

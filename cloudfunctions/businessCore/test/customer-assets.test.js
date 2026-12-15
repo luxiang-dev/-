@@ -61,6 +61,7 @@ test('未购课、无期限、用完和停用客户可区分，删除档案不�
 
 test('同类型套餐合并余额，派发记录保留原名称和到期日，排除其他客户与扣课流水', async () => {
   const { state, main } = await fixture()
+  state.collections.get('biz_package').get('pkg_private_trial').valid_days = 30
   const payload = { userId: 'student', packageId: 'pkg_private_trial', storeId: 'gaoxin', offlineAmount: 99, payType: '微信转账', expiryDate: '2099-01-01' }
   assert.equal((await main({ action: 'distributeAsset', payload })).success, true)
   assert.equal((await main({ action: 'distributeAsset', payload: { ...payload, packageId: 'pkg_private_30', expiryDate: '2099-12-31' } })).success, true)
@@ -70,10 +71,10 @@ test('同类型套餐合并余额，派发记录保留原名称和到期日，�
   state.collections.get('user_asset_log').set('deduction', { _id: 'deduction', user_id: 'student', operate_type: 2, amount: -1, is_deleted: false })
   const result = await main({ action: 'getAdminUserAssets', payload: { targetUserId: 'student' } })
   assert.equal(result.data.balances[1].available, 31)
-  assert.equal(result.data.balances[1].expiry, '2099-12-31')
+  assert.equal(result.data.balances[1].expiry, businessDate(Date.now() + 364 * 86400000))
   assert.equal(result.data.records.length, 2)
   assert.equal(result.data.records.find(record => record.lessons === 1).packageName, '新人体验权益')
-  assert.equal(result.data.records.find(record => record.lessons === 1).expiry, '2099-01-01')
+  assert.equal(result.data.records.find(record => record.lessons === 1).expiry, businessDate(Date.now() + 29 * 86400000))
   assert.equal(result.data.records.find(record => record.lessons === 30).packageName, '30次专属权益')
   assert.match(result.data.note, /合并使用/)
 })

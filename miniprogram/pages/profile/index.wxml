@@ -1,8 +1,9 @@
 <wxs module="i18n" src="../../utils/i18n.wxs" />
 <media-privacy id="mediaPrivacy" language="{{language}}"></media-privacy>
 <view class="page-shell locale-page locale-{{language}} profile-page">
-<page-feedback language="{{language}}" loading="{{pageBusy}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
-<view wx:if="{{!runtime.isAuthenticated}}" class="card login-guide-card">
+<page-feedback language="{{language}}" error="{{pageError}}" bindretry="onRetry"></page-feedback>
+<view wx:if="{{pageBusy && !runtime.isAuthenticated && !pageError}}" class="card"><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view></view>
+<view wx:elif="{{!runtime.isAuthenticated && !pageError}}" class="card login-guide-card">
 <view class="section-title">{{i18n.f('登录后解锁全部功能', [], language)}}</view>
 <view class="card-desc" style="margin-bottom:16px;">{{i18n.f('使用手机号快捷登录，查看权益余额、预约记录和身份核验码。', [], language)}}</view>
 <button class="primary-button" bindtap="goLogin">{{i18n.f('手机号快捷登录', [], language)}}</button>
@@ -22,7 +23,7 @@
 <button class="profile-edit-button" bindtap="openNicknameEditor">{{i18n.f('编辑', [], language)}}</button>
 </view>
 </view>
-<view class="hero-stats-bar" id="training-stats">
+<view wx:if="{{!pageBusy || profileReady}}" class="hero-stats-bar" id="training-stats">
 <view class="hero-stat"><view class="hero-stat-val">{{pageData.trainingStats.monthLessons || 0}}</view><view class="hero-stat-lbl">{{i18n.f('本月场次', [], language)}}</view></view>
 <view class="hero-stat-div"></view>
 <view class="hero-stat"><view class="hero-stat-val">{{pageData.trainingStats.streakDays || 0}}</view><view class="hero-stat-lbl">{{i18n.f('累计到店天数', [], language)}}</view></view>
@@ -47,9 +48,10 @@
 <view class="section-heading">{{i18n.f('我的训练权益', [], language)}}</view>
 <navigator class="inline-link booking-all-link" url="/pages/records/index">{{i18n.t('课程记录 ›', language)}}</navigator>
 </view>
-<view class="metric-grid">
+<block wx:if="{{pageBusy && !profileReady && !pageError}}"><view class="loading-metrics" aria-hidden="true"><view class="loading-shape"></view><view class="loading-shape"></view></view></block>
+<view wx:else class="metric-grid">
 <view class="metric-item">
-<view class="metric-label">{{i18n.f('专属训练', [], language)}}</view>
+<view class="metric-label">{{i18n.f('私教训练', [], language)}}</view>
 <view class="metric-value">{{pageData.assets.privateUnlimited ? i18n.t('无限', language) : pageData.assets.privateCount}}<text wx:if="{{!pageData.assets.privateUnlimited}}" class="metric-unit">{{i18n.f('次', [], language)}}</text></view>
 <view wx:if="{{pageData.assets.privateUnlimited}}" class="metric-note">{{i18n.f('次数余额 {0} 次', [pageData.assets.privateCount], language)}}</view>
 <view class="metric-expiry {{(pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? '' : 'metric-expiry-none'}}">{{i18n.t((pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) ? (pageData.assets.privateUnlimited ? pageData.assets.privateUnlimitedExpiry : pageData.assets.privateExpiry) + ' 到期' : '无到期限制', language)}}</view>
@@ -68,6 +70,7 @@
 <view class="section-heading">{{i18n.f('我的预约', [], language)}}</view>
 <navigator class="inline-link booking-all-link" url="/pages/bookings/index">{{i18n.f('全部预约 ›', [], language)}}</navigator>
 </view>
+<block wx:if="{{pageBusy && !profileReady && !pageError}}"><view class="loading-row" aria-hidden="true"><view class="loading-shape loading-photo"></view><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view></view></block>
 <view wx:if="{{!pageBusy && !pageError && !pageData.myBookings.length}}" class="compact-empty">
 <view class="compact-empty-copy"><view class="compact-empty-title">{{i18n.f('你的训练计划，从下一次开始', [], language)}}</view><view class="compact-empty-desc">{{i18n.f('选一个合适的场次，让坚持发生。', [], language)}}</view></view>
 <navigator class="compact-empty-cta" url="/pages/booking/index">{{i18n.f('去预约训练 →', [], language)}}</navigator>

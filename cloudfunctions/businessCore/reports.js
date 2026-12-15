@@ -12,26 +12,67 @@ function threshold(value, fallback, min, max) {
 }
 const money = cents => (cents / 100).toFixed(2)
 
-module.exports = function createReports({ collections: C, listAllCollection: list, buildSuccess, buildFail }) {
-  async function load() {
-    const [users, assets, logs, schedules, bookings, stores, packages] = await Promise.all([
-      list(C.USER, { is_deleted: false }), list(C.USER_ASSET, { is_deleted: false }),
-      list(C.USER_ASSET_LOG, { is_deleted: false, operate_type: 1 }), list(C.CLASS_SCHEDULE, { is_deleted: false }),
-      list(C.BOOKING, { is_deleted: false }), list(C.STORE, { is_deleted: false }), list(C.PACKAGE, { is_deleted: false }),
-    ])
-    return { users, assets, logs, schedules, bookings, stores, packages }
-  }
-  function storeOf(data, storeId) {
-    const store = data.stores.find(s => s._id === storeId)
+module.exports = function createReports({ collections: C, command, listRelated, listAllCollection: list, buildSuccess, buildFail }) {
+  async function getStore(id) {
+    if (typeof id !== 'string' || !id) throw new Error('请选择有效的报表门店')
+    const [store] = await list(C.STORE, { _id: id, is_deleted: false })
     if (!store) throw new Error('请选择有效的报表门店')
-    return { id: store._id, name: store.name || '门店' }
+    return { id, name: store.name || '门店' }
+  }
+
+  async function loadFollowup(storeId) {
+    const active = { role: command.in([1, '1']), status: command.in([1, '1']) }
+    const [local, logs] = await Promise.all([
+      list(C.USER, { ...active, is_deleted: false, home_store_id: storeId }),
+      list(C.USER_ASSET_LOG, { is_deleted: false, store_id: storeId, operate_type: 1 }, { fields: { user_id: true, reversed: true } }),
+    ])
+    // 没有归属门店的老客户按有效派发记录关联，最近到访仍计算所有门店。
+    const known = new Set(local.map(u => u._id))
+    const associated = logs.filter(l => !l.reversed && !known.has(l.user_id)).map(l => l.user_id)
+    const others = await listRelated(C.USER, '_id', associated, active)
+    const users = local.concat(others.filter(u => !u.home_store_id))
+    const ids = users.map(u => u._id)
+    const [assets, bookings] = await Promise.all([
+      listRelated(C.USER_ASSET, '_id', ids.flatMap(id => [id + '_1', id + '_2'])),
+      listRelated(C.BOOKING, 'user_id', ids, { status: command.in([2, '2']) }, {
+        fields: { user_id: true, schedule_id: true, training_time: true, status: true },
+      }),
+    ])
+    const schedules = await listRelated(C.CLASS_SCHEDULE, '_id', bookings.map(b => b.schedule_id), {}, {
+      fields: { _id: true, start_time: true, status: true },
+    })
+    return { users, assets, bookings, schedules }
+  }
+
+  async function loadReport(p) {
+    const scope = { is_deleted: false, store_id: p.storeId }
+    const [local, schedules] = await Promise.all([
+      list(C.USER_ASSET_LOG, { ...scope, operate_type: 1 }),
+      list(C.CLASS_SCHEDULE, scope, { fields: { _id: true, store_id: true, coach_id: true, start_time: true, end_time: true, status: true, manual_only: true } }),
+    ])
+    // 续费依赖同一客户在其他门店和区间外的付费记录。保留本店日期异常的记录用于提示。
+    const inPeriod = value => {
+      const day = businessDate(value)
+      return day && day >= p.startDate && day <= p.endDate
+    }
+    const payments = local.filter(l => !l.reversed && Number(l.offline_amount) > 0 && inPeriod(l.created_at))
+    const userIds = payments.flatMap(l => [l.user_id, l.operator_id]).concat(schedules.map(s => s.coach_id))
+    const [history, bookings, users] = await Promise.all([
+      listRelated(C.USER_ASSET_LOG, 'user_id', payments.map(l => l.user_id), { operate_type: 1 }),
+      listRelated(C.BOOKING, 'schedule_id', schedules.filter(s => Number(s.status) !== 4).map(s => s._id),
+        { status: command.in([2, '2', 5, '5']) }, { fields: { schedule_id: true, status: true, training_time: true, source: true } }),
+      listRelated(C.USER, '_id', userIds, {}, { fields: { _id: true, real_name: true } }),
+    ])
+    const logs = local.concat(history.filter(l => l.store_id !== p.storeId))
+    const packages = await listRelated(C.PACKAGE, '_id', logs.filter(l => !l.asset_type || !l.package_name).map(l => l.ref_biz_id))
+    return { logs, schedules, bookings, users, packages }
   }
   async function followup(event) {
     try {
       const p = event.payload, expiryDays = threshold(p.expiryDays, 7, 1, 90), lowBalance = threshold(p.lowBalance, 2, 0, 20), inactiveDays = threshold(p.inactiveDays, 30, 7, 365)
       const filter = p.filter || 'needs'
       if (!['needs', 'expiring', 'low', 'inactive', 'all'].includes(filter)) throw new Error('请选择有效的客户筛选条件')
-      const data = await load(), store = storeOf(data, p.storeId), today = businessDate(), todayNumber = dayNumber(today)
+      const store = await getStore(p.storeId), data = await loadFollowup(store.id), today = businessDate(), todayNumber = dayNumber(today)
       const slots = new Map(data.schedules.map(s => [s._id, s])), assets = new Map(data.assets.map(a => [a._id, a])), lastVisits = new Map()
       for (const b of data.bookings) {
         if (Number(b.status) !== 2) continue
@@ -41,8 +82,7 @@ module.exports = function createReports({ collections: C, listAllCollection: lis
         if (!Number.isFinite(time) || time > Date.now()) continue
         if (!lastVisits.has(b.user_id) || time > lastVisits.get(b.user_id)) lastVisits.set(b.user_id, time)
       }
-      const associated = new Set(data.logs.filter(l => l.store_id === p.storeId && !l.reversed).map(l => l.user_id))
-      const customers = data.users.filter(u => Number(u.role) === 1 && Number(u.status) === 1 && (u.home_store_id === p.storeId || (!u.home_store_id && associated.has(u._id)))).map(u => {
+      const customers = data.users.map(u => {
         let expiring = false, low = false
         const types = [1, 2].map(type => {
           const asset = assets.get(u._id + '_' + type)
@@ -76,7 +116,7 @@ module.exports = function createReports({ collections: C, listAllCollection: lis
     try {
       const p = event.payload
       if (!validDate(p.startDate) || !validDate(p.endDate) || p.endDate < p.startDate || dayNumber(p.endDate) - dayNumber(p.startDate) > 365) throw new Error('请选择有效日期范围，开始日期不得晚于结束日期，最多 366 天')
-      const data = await load(), store = storeOf(data, p.storeId)
+      const store = await getStore(p.storeId), data = await loadReport(p)
       const inRange = day => day && day >= p.startDate && day <= p.endDate
       const users = new Map(data.users.map(u => [u._id, u])), packages = new Map(data.packages.map(s => [s._id, s])), slots = new Map(data.schedules.map(s => [s._id, s]))
       const daily = new Map()

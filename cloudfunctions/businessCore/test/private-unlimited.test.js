@@ -14,11 +14,11 @@ async function fixture() {
   const call = (action, payload) => main({ action, payload })
   const payload = { storeId: 'gaoxin', coachId: 'coach', date: date(1), start: '10:15', end: '11:45', requestId: 'test_private_request_001' }
   function slot(key, fields = {}) { state.collections.get('biz_class_schedule').set(key, { _id: key, store_id: 'gaoxin', coach_id: 'coach', class_type: 1, title: '团课', start_time: date(1) + ' 14:00:00', end_time: date(1) + ' 15:00:00', max_capacity: 15, booked_count: 0, status: 1, is_deleted: false, ...fields }) }
-  async function grant(type = 'private', usageMode = 'unlimited', expiryDate = date(7)) {
+  async function grant(type = 'private', usageMode = 'unlimited', validDays = 7) {
     context.OPENID = 'admin'
-    const pkg = await call('createPackage', { name: '限期套餐', type, usageMode, lessons: usageMode === 'count' ? 3 : 0, price: 100, status: 1, validDays: 7 })
+    const pkg = await call('createPackage', { name: '限期套餐', type, usageMode, lessons: usageMode === 'count' ? 3 : 0, price: 100, status: 1, validDays })
     assert.equal(pkg.success, true)
-    const result = await call('distributeAsset', { userId: id, storeId: 'gaoxin', packageId: pkg.data.packageInfo.id, expiryDate, offlineAmount: 100, payType: '现金' })
+    const result = await call('distributeAsset', { userId: id, storeId: 'gaoxin', packageId: pkg.data.packageInfo.id, offlineAmount: 100, payType: '现金' })
     assert.equal(result.success, true)
     context.OPENID = 'client'
     return [...state.collections.get('user_asset_log').values()].filter(l => l.user_id === id && l.operate_type === 1).at(-1)
@@ -28,6 +28,8 @@ async function fixture() {
 test('客户无预先发布私教课也能自选90分钟预约，自动进入教练名单，重试不重复扣课', async () => {
   const f = await fixture(), result = await f.call('createPrivateBooking', f.payload)
   assert.equal(result.success, true); assert.equal(f.assets.get(f.id + '_2').balance, 4)
+  assert.equal(result.data.assetUpdate.count, 4)
+  assert.equal(result.data.assetUpdate.prefix, 'private')
   const schedule = f.schedules.get(result.data.scheduleId)
   assert.equal(schedule.direct_private, true); assert.equal(schedule.start_time, date(1) + ' 10:15:00'); assert.equal(schedule.end_time, date(1) + ' 11:45:00')
   assert.equal((await f.call('createPrivateBooking', f.payload)).data.repeated, true); assert.equal(f.assets.get(f.id + '_2').balance, 4)
@@ -63,7 +65,7 @@ test('无限次套餐与次数余额并存，专属预约及取消不改变原�
   await f.call('cancelBooking', { bookingId: result.data.bookingId }); assert.equal(f.assets.get(f.id + '_2').balance, 5)
 })
 test('期限按训练日判断，到期后回退有效次数权益，次数不足拒绝预约', async () => {
-  const f = await fixture(); await f.grant('private', 'unlimited', date(0))
+  const f = await fixture(); await f.grant('private', 'unlimited', 1)
   const result = await f.call('createPrivateBooking', f.payload)
   assert.equal(result.success, true); assert.equal(f.assets.get(f.id + '_2').balance, 4)
   await f.call('cancelBooking', { bookingId: result.data.bookingId })
@@ -73,6 +75,11 @@ test('期限按训练日判断，到期后回退有效次数权益，次数不�
 test('团课无限次允许零次余额预约，管理员取消不虚增余额', async () => {
   const f = await fixture(); await f.grant('group'); f.assets.get(f.id + '_1').balance = 0; f.slot('group')
   const result = await f.call('createBooking', { scheduleId: 'group' }); assert.equal(result.success, true)
+  assert.equal(result.data.assetUpdate.unlimited, true)
+  assert.equal(result.data.assetUpdate.count, 0)
+  assert.equal(result.data.nextBookedCount, 1)
+  assert.equal(result.data.capacity, 15)
+  assert.equal(result.data.scheduleId, 'group')
   f.context.OPENID = 'admin'; const view = (await f.call('getScheduleAdjustmentData', { classId: 'group' })).data
   assert.equal((await f.call('cancelCoachSchedule', { classId: 'group', version: view.schedule.version, reason: '停课' })).success, true)
   assert.equal(f.assets.get(f.id + '_1').balance, 0)
@@ -108,7 +115,7 @@ test('客户详情和跟进列表展示无限次，不误报为课时不足；�
 })
 
 test('预约调整不能跨原权益期限，次数预约在后来购买无限次后仍按实际扣款退回', async () => {
-  const f = await fixture(); await f.grant('group', 'unlimited', date(2)); f.slot('group')
+  const f = await fixture(); await f.grant('group', 'unlimited', 3); f.slot('group')
   assert.equal((await f.call('createBooking', { scheduleId: 'group' })).success, true)
   f.context.OPENID = 'admin'; const detail = (await f.call('getScheduleAdjustmentData', { classId: 'group' })).data
   const result = await f.call('updateCoachSchedule', { classId: 'group', version: detail.schedule.version, reason: '调课', title: '团课', coachId: 'coach', startTime: date(3) + ' 14:00:00', endTime: date(3) + ' 15:00:00', capacity: 15 })

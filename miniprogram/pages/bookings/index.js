@@ -9,10 +9,16 @@ onHide() { this._recordsRequest = (this._recordsRequest || 0) + 1 },
 onUnload() { this._recordsRequest = (this._recordsRequest || 0) + 1 },
 async syncPageData() {
 const request = (this._recordsRequest || 0) + 1; this._recordsRequest = request
-this.setData({ records: [], nextOffset: 0, hasMore: false, loadingMore: false, moreError: '' })
+const app = getApp()
+const snapshot = app.getRuntimeSnapshot()
+if (!snapshot.isAuthenticated || snapshot.userProfile?.id !== this.data.runtime.userProfile?.id) {
+this.setData({ runtime: snapshot, records: [], nextOffset: 0, hasMore: false })
+}
+this.setData({ loadingMore: false, moreError: '' })
 const runtime = await getApp().getRuntimeSnapshotAsync()
 if (request !== this._recordsRequest) return
-this.setData({ runtime })
+const sameUser = runtime.isAuthenticated && runtime.userProfile && runtime.userProfile.id === this.data.runtime.userProfile?.id
+this.setData(sameUser ? { runtime } : { runtime, records: [], nextOffset: 0, hasMore: false })
 if (!runtime.isAuthenticated) return
 const result = await api.getMyBookingRecords({ filter: this.data.filter, offset: 0 })
 if (request === this._recordsRequest) this.setData({ records: result.records, nextOffset: result.nextOffset, hasMore: result.hasMore })
@@ -20,7 +26,7 @@ if (request === this._recordsRequest) this.setData({ records: result.records, ne
 onFilter(event) {
 const filter = event.currentTarget.dataset.filter
 if (!this.data.filters.some(item => item.value === filter) || filter === this.data.filter || this.data.cancellingBookingId) return
-this.setData({ filter }); this.syncPageData()
+this.setData({ filter, records: [], nextOffset: 0, hasMore: false }); this.syncPageData()
 },
 onReachBottom() { this.onLoadMore() },
 async onLoadMore() {

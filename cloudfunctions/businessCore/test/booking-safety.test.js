@@ -92,6 +92,7 @@ test('客户同时预约团课和专属训练，跨课时类型也不能出现�
 })
 test('不同客户并发预约同一教练的专属时段，只创建一场且只扣一人课时',async()=>{
   const f=await fixture(true),otherMain=loadFunction(f.state,{}, {OPENID:'private-second',ENV:'test-env'})
+  f.slots.clear()
   const other=(await login(otherMain,'13812345679')).data.userProfile.id
   f.assets.set(other+'_2',{_id:other+'_2',user_id:other,asset_type:2,balance:10,is_deleted:false})
   const payload={storeId:'gaoxin',coachId:'safety-coach',date:businessDate(Date.now()+2*86400000),start:'10:00',end:'11:00',requestId:'safety_private_race_001'}
@@ -101,6 +102,35 @@ test('不同客户并发预约同一教练的专属时段，只创建一场且�
 })
 test('专属预约同一请求并发重试只扣一次，重复成功指向同一记录',async()=>{
   const f=await fixture(true),p={storeId:'gaoxin',coachId:'safety-coach',date:businessDate(Date.now()+2*86400000),start:'10:00',end:'11:00',requestId:'safety_private_repeat_001'}
+  f.slots.clear()
   const results=await Promise.all([f.call('createPrivateBooking',p),f.call('createPrivateBooking',p)])
   assert.ok(results.every(r=>r.success));assert.equal(results[0].data.bookingId,results[1].data.bookingId);assert.equal(f.assets.get(f.id+'_2').balance,9)
+})
+
+test('预排私教可直接预约，满员后显示占用，取消后恢复', async () => {
+  const f = await fixture()
+  const slot = f.slots.get('safety-one')
+  slot.class_type = 2
+  const filters = { type: 'private', coachId: slot.coach_id, dateKey: slot.start_time.slice(0, 10) }
+  const view = async () => (await f.call('getBookingViewData', { storeId: slot.store_id, filters, includeScheduleDates: false })).data
+  assert.equal((await view()).schedules[0].id, slot._id)
+  assert.equal((await view()).privateBusyTimes.length, 0)
+  const booking = await f.call('createBooking', { scheduleId: slot._id })
+  assert.equal(booking.success, true)
+  assert.equal(f.assets.get(f.id + '_2').balance, 9)
+  assert.equal((await view()).privateBusyTimes.length, 1)
+  assert.equal((await f.call('cancelBooking', { bookingId: booking.data.bookingId })).success, true)
+  assert.equal((await view()).privateBusyTimes.length, 0)
+  assert.equal(f.assets.get(f.id + '_2').balance, 10)
+})
+test('未结束的排课阻止停用、删除和撤销教练权限，已停用教练不可预约', async () => {
+  const f = await fixture()
+  const targetUserId = 'safety-coach'
+  for (const action of ['updateUserStatus', 'deleteUser', 'updateUserRole']) {
+    const result = await f.call(action, { targetUserId, nextRole: 1, nextStatus: 0 })
+    assert.match(result.message, /未完成课程/)
+  }
+  f.state.collections.get('app_user').get(targetUserId).status = 0
+  assert.match((await f.call('createBooking', { scheduleId: 'safety-one' })).message, /教练已停用/)
+  assert.equal(f.state.collections.get('user_asset').get(f.id + '_1').balance, 10)
 })

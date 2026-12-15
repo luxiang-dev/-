@@ -57,3 +57,14 @@ test('另一管理员可保留本门店已发布照片，但不能复用其他�
   const foreign = await f.save([{ url: f.file('owner_photo'), title: '' }], 0, f.stores[1]._id)
   assert.equal(foreign.success, false)
 })
+
+test('缩略图只允许原图对应文件，旧客户端修改标题保留缩略图', async () => {
+  const f = await fixture(), url = f.file('store_2'), thumbUrl = f.file('store_2_thumb')
+  assert.equal((await f.save([{ url, thumbUrl: f.file('unrelated'), title: '' }])).success, false)
+  assert.equal((await f.save([{ url, thumbUrl, title: '训练区' }])).success, true)
+  const result = await f.save([{ url, title: '新训练区' }], 1)
+  assert.equal(result.data.gallery[0].thumbUrl, thumbUrl)
+  const home = await f.call('getHomeViewData', { storeId: f.stores[0]._id })
+  assert.equal(home.data.galleryList[0].thumbUrl, thumbUrl)
+  assert.equal(home.data.galleryList[0].url, url)
+})

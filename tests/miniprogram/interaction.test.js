@@ -178,9 +178,144 @@ function harness(relative, api = {}, storage = new Map()) {
     return module.exports
   }
   const exported = load(path.join(root, relative))
-  const page = definition ? { ...definition, data: JSON.parse(JSON.stringify(definition.data || {})), setData(patch, callback) { Object.assign(this.data, patch); if (callback) callback() } } : null
+  const page = definition ? { ...definition, data: JSON.parse(JSON.stringify(definition.data || {})), setData(patch, callback) {
+    for (const [path, value] of Object.entries(patch)) {
+      const keys = path.replace(/\[(\d+)\]/g, '.$1').split('.')
+      const key = keys.pop()
+      const target = keys.reduce((obj, field) => obj[field], this.data)
+      target[key] = value
+    }
+    if (callback) callback()
+  } } : null
   return { page, exported, app, wx, calls, storage }
 }
+
+test('公开页面注册好友和朋友圈分享，分享参数可打开对应页面', async () => {
+  const coachId = 'coach&one'
+  const makePage = (name, api) => {
+    const result = harness('pages/' + name + '/index.js', api)
+    result.wx.showShareMenu = ({ menus }) => assert.deepEqual(Array.from(menus), ['shareAppMessage', 'shareTimeline'])
+    return result
+  }
+  const { page: home } = makePage('home')
+  home.onLoad()
+  assert.equal(home.onShareAppMessage().path, '/pages/home/index')
+  assert.equal(home.onShareTimeline().query, '')
+
+  const { page: booking } = makePage('booking')
+  booking.onLoad({ type: 'private', coachId })
+  booking.data.pageData.currentStore = { id: 'store-2', name: '第二门店' }
+  booking.data.privatePending = { requestId: 'never-share-this' }
+  const card = booking.onShareAppMessage()
+  const url = new URL(card.path, 'https://example.test')
+  assert.equal(url.pathname, '/pages/booking/index')
+  assert.deepEqual(Object.fromEntries(url.searchParams), { type: 'private', dateKey: booking.data.filters.dateKey, coachId, storeId: 'store-2' })
+  const shared = new URLSearchParams(booking.onShareTimeline().query)
+  assert.deepEqual(Object.fromEntries(shared), { ...Object.fromEntries(url.searchParams), storeName: '第二门店' })
+  const { page: recipient } = makePage('booking')
+  recipient.onLoad(Object.fromEntries(shared))
+  assert.equal(recipient.data.filters.coachId, coachId)
+  assert.equal(recipient.data.filters.dateKey, booking.data.filters.dateKey)
+  recipient.onLoad({ dateKey: '2000-01-01' })
+  assert.equal(recipient.data.filters.dateKey, booking.data.filters.dateKey)
+
+  const { page: coach } = makePage('coach', { getCoachProfile: async ({ coachId: id }) => ({ coach: { name: '李教练', id } }) })
+  coach.onLoad({ coachId })
+  await coach.syncPageData()
+  assert.equal(coach.onShareAppMessage().path, '/pages/coach/index?coachId=coach%26one')
+  assert.match(coach.onShareAppMessage().title, /李教练/)
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(coach.onShareTimeline().query)), { coachId, coachName: '李教练' })
+})
+
+test('朋友圈单页模式展示公开预览，无需读取登录态或调用业务云函数', async () => {
+  for (const name of ['home', 'booking', 'coach']) {
+    const { page, wx, app } = harness('pages/' + name + '/index.js', {
+      getCoachProfile: () => assert.fail('朋友圈预览无需读取教练接口'),
+    })
+    wx.getEnterOptionsSync = () => ({ scene: 1154 })
+    app.getRuntimeSnapshot = () => assert.fail('朋友圈预览无需读取登录态')
+    page.onLoad({ coachName: '李教练', type: 'private', storeName: '第二门店' })
+    await page.onShow()
+    await page.syncPageData()
+    assert.ok(page.data.sharePreview.imageUrl)
+    if (name === 'booking') assert.match(page.data.sharePreview.description, /第二门店/)
+    if (name === 'coach') assert.match(page.data.sharePreview.title, /李教练/)
+    assert.equal(page.data.pageError, '')
+  }
+})
+
+test('预约分享打开指定门店，门店已停用时回到可用门店', async () => {
+  const defaultStore = { id: 'default', name: '默认门店' }
+  const sharedStore = { id: 'shared', name: '分享门店' }
+  const runtime = { isAuthenticated: false, currentStore: defaultStore, stores: [defaultStore] }
+  const calls = []
+  let sharedAvailable = true
+  const { page, app } = harness('pages/booking/index.js', {
+    async getBookingViewData({ storeId }) {
+      calls.push(storeId)
+      const stores = sharedAvailable ? [defaultStore, sharedStore] : [defaultStore]
+      return { currentStore: stores.find((store) => store.id === storeId) || null, stores, schedules: [] }
+    },
+  })
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getViewCache = () => null
+  app.setViewCache = () => {}
+  app.getBookingPageData = () => ({ currentStore: defaultStore })
+  page.onLoad({ storeId: sharedStore.id })
+  await page.syncPageData()
+  assert.equal(page.data.runtime.currentStore.id, sharedStore.id)
+  assert.equal(runtime.currentStore.id, defaultStore.id)
+  sharedAvailable = false
+  await page.syncPageData()
+  assert.equal(page.data.runtime.currentStore.id, defaultStore.id)
+  assert.deepEqual(calls, [sharedStore.id, sharedStore.id, defaultStore.id])
+})
+
+test('教练和店长进入预约大厅后在同页加载场次，切回客户时恢复预约数据', async () => {
+  const store = { id: 'store-1' }
+  const requests = []
+  const { page, app, calls } = harness('pages/booking/index.js', {
+    async getCoachBookingsViewData(payload) {
+      requests.push({ ...payload })
+      return { classes: [{ id: 'staff-slot', bookedCount: 1, capacity: 8, pendingCount: 1 }] }
+    },
+    async getBookingViewData() { return { schedules: [{ id: 'customer-slot' }] } },
+  })
+  let runtime = { isAuthenticated: true, userProfile: { id: 'user' }, role: 'coach', isStaff: true, currentStore: store, stores: [store] }
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getViewCache = () => null
+  app.setViewCache = () => {}
+  app.getBookingPageData = () => ({})
+  page.onLoad({ type: 'private' })
+  await page.syncPageData()
+  assert.equal(page.data.pageData.schedules[0].id, 'staff-slot')
+  assert.equal(page.data.pageData.schedules[0].pendingCount, 1)
+  assert.deepEqual(calls.routes, [])
+
+  runtime = { ...runtime, role: 'admin' }
+  await page.syncPageData()
+  const { dateKey } = page.data.filters
+  assert.deepEqual(requests, [{ type: 'private', dateKey, storeId: store.id }, { type: 'private', dateKey, storeId: store.id }])
+  page.onOpenRoster({ currentTarget: { dataset: { scheduleId: 'staff-slot' } } })
+  assert.deepEqual(calls.routes, ['/pages/workspace/class/index?classId=staff-slot'])
+  page.onEditClass({ currentTarget: { dataset: { scheduleId: 'staff-slot' } } })
+  assert.equal(calls.routes.at(-1), '/pages/workspace/adjust/index?classId=staff-slot')
+
+  const secondStore = { id: 'store-2', name: '第二门店' }
+  runtime = { ...runtime, stores: [store, secondStore] }
+  app.switchStore = (id) => { runtime = { ...runtime, currentStore: runtime.stores.find((item) => item.id === id) } }
+  await page.syncPageData()
+  await page.onStoreChange({ detail: { value: '1' } })
+  assert.equal(requests.at(-1).storeId, secondStore.id)
+  assert.equal(page.data.runtime.currentStore.id, secondStore.id)
+  assert.equal(page.data.storeIndex, 1)
+
+  runtime = { ...runtime, role: 'client', isStaff: false }
+  await page.syncPageData()
+  assert.equal(page.data.pageData.schedules[0].id, 'customer-slot')
+})
 
 function privatePage(api = {}, storage) {
   const f = harness('pages/booking/index.js', api, storage)
@@ -189,6 +324,21 @@ function privatePage(api = {}, storage) {
   f.app.getRuntimeSnapshotAsync = async () => f.page.data.runtime
   return f
 }
+test('自选时间与教练预排私教完全一致时只预约已有场次', async () => {
+  const writes = []
+  const { page, app } = privatePage({
+    async createBooking(payload) { writes.push(payload.scheduleId); return { message: '预约成功' } },
+    async createPrivateBooking() { writes.push('新建场次') },
+  })
+  app.removeViewCacheByPrefix = () => {}
+  page.data.pageData.assets.privateCount = 2
+  page.data.pageData.schedules = [{
+    id: 'reserved', coachId: 'coach', type: 'private', dateKey: '01-01',
+    timeStart: '10:00', timeEnd: '11:00', timeRange: '10:00 - 11:00', title: '专属训练',
+  }]
+  await page.onBookPrivate()
+  assert.deepEqual(writes, ['reserved'])
+})
 test('专属自选起止时间提交给后台，未选教练或逆序时间不写入', async () => {
   const writes = [], f = privatePage({ createPrivateBooking: async p => { writes.push(p); return { message: '预约成功' } } })
   f.page.data.filters.coachId = 'all'; await f.page.onBookPrivate(); assert.equal(writes.length, 0)
@@ -212,10 +362,10 @@ test('专属预约写入前保存请求失败时不调用后台，已确认业�
   const second = privatePage({ createPrivateBooking: async () => { writes++; throw Object.assign(new Error('冲突'), { code: 'CREATE_PRIVATE_BOOKING_ERROR' }) } }); await second.page.onBookPrivate()
   assert.equal(writes, 1); assert.equal(second.page.data.privatePending, null); assert.equal(second.page.data.privateSubmitting, false)
 })
-test('创建无限次套餐无需次数和有效期，仍校验价格', async () => {
+test('创建无限次套餐配置天数无需次数，仍校验价格', async () => {
   const writes = [], f = harness('pages/admin/packages/index.js', { createPackage: async p => writes.push(p) })
-  f.page.data.hasPermission = true; f.page.data.createForm = { name: '30天畅练', type: 'group', usageMode: 'unlimited', lessons: '', price: '100', status: 1 }; f.page.syncPageData = async () => {}
-  await f.page.onSubmitCreatePackage(); assert.equal(writes[0].usageMode, 'unlimited'); assert.equal(writes[0].lessons, 0)
+  f.page.data.hasPermission = true; f.page.data.createForm = { name: '30天畅练', validDays: '30', type: 'group', usageMode: 'unlimited', lessons: '', price: '100', status: 1 }; f.page.syncPageData = async () => {}
+  await f.page.onSubmitCreatePackage(); assert.equal(writes[0].validDays, 30); assert.equal(writes[0].usageMode, 'unlimited'); assert.equal(writes[0].lessons, 0)
   f.page.data.createForm = { name: '错误金额', type: 'private', usageMode: 'unlimited', price: '', status: 1 }; await f.page.onSubmitCreatePackage(); assert.equal(writes.length, 1)
 })
 
@@ -425,6 +575,37 @@ test('人员管理组合筛选身份、状态与关键词，角色统计不随�
   assert.equal(page.data.visibleUsers.length, 3)
 })
 
+test('人员列表从单页停用或已删除结果返回全部时重新查询', async () => {
+  const active = { id: 'active', status: 1 }
+  const disabled = { id: 'disabled', status: 0 }
+  const deleted = { id: 'deleted', status: 0, isDeleted: true }
+  const requested = []
+  const { page, app } = harness('pages/admin/users/index.js', {
+    async getAdminUserManageData({ statusFilter }) {
+      requested.push(statusFilter)
+      const users = statusFilter === 'deleted' ? [deleted] : statusFilter === '0' ? [disabled] : [active, disabled]
+      return { users, total: users.length, hasMore: false }
+    },
+  })
+  const runtime = { isAuthenticated: true, role: 'admin', userProfile: { id: 'admin' } }
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getViewCache = () => null
+  app.setViewCache = () => {}
+  const filter = (value) => page.onStatusFilter({ currentTarget: { dataset: { value } } })
+  const visibleIds = () => Array.from(page.data.visibleUsers, (user) => user.id)
+
+  await filter('0')
+  assert.deepEqual(visibleIds(), ['disabled'])
+  await filter('all')
+  assert.deepEqual(visibleIds(), ['active', 'disabled'])
+  await filter('deleted')
+  assert.deepEqual(visibleIds(), ['deleted'])
+  await page.onResetFilters()
+  assert.deepEqual(visibleIds(), ['active', 'disabled'])
+  assert.deepEqual(requested, ['0', 'all', 'deleted', 'all'])
+})
+
 function customerDetail(id, available = 8) {
   return { user: { id, name: id, phone: '13911112222', role: 1, status: 1 },
     balances: [{ type: 'group', available, expiry: '2099-12-31' }, { type: 'private', available: 0, expiry: '' }], records: [], note: '同类型套餐的课时合并使用' }
@@ -599,7 +780,21 @@ test('套餐上下架确认期间阻止重复提交，失败保留状态，成�
   assert.equal(success.page.data.visiblePackages[0].validDays, 90)
 })
 
-test('套餐创建无需配置有效期，拒绝空金额，提交期间冻结草稿', async () => {
+test('编辑已存在的套餐有效期只提交套餐编号和天数', async () => {
+  const writes = []
+  const { page, wx } = adminManagePage('packages', { updatePackageValidity: async p => writes.push({ ...p }) })
+  page.data.pageData.packages = [{ id: 'pack', validDays: 180 }]
+  const edit = () => page.onEditValidity({ currentTarget: { dataset: { id: 'pack' } } })
+  wx.showModal = async () => ({ confirm: true, content: '3651' })
+  await edit()
+  assert.equal(writes.length, 0)
+  wx.showModal = async () => ({ confirm: true, content: '60' })
+  await edit()
+  assert.deepEqual(writes, [{ targetPackageId: 'pack', validDays: 60 }])
+  assert.equal(page.data.submittingPackageId, '')
+})
+
+test('套餐创建配置有效期，拒绝空金额和无效天数，提交期间冻结草稿', async () => {
   let payload
   let resolveWrite
   let startWrite
@@ -612,13 +807,17 @@ test('套餐创建无需配置有效期，拒绝空金额，提交期间冻结�
   await page.onSubmitCreatePackage()
   assert.equal(payload, undefined)
   page.data.createForm.price = '100.00'
+  page.data.createForm.validDays = '0'
+  await page.onSubmitCreatePackage()
+  assert.equal(payload, undefined)
+  page.data.createForm.validDays = '45'
   const request = page.onSubmitCreatePackage()
   await started
   page.onCreateFieldInput({ currentTarget: { dataset: { field: 'name' } }, detail: { value: '另一个套餐' } })
   page.onCloseCreatePopup()
   assert.equal(page.data.createForm.name, '团课卡')
   assert.equal(page.data.showCreatePopup, true)
-  assert.equal(payload.validDays, undefined)
+  assert.equal(payload.validDays, 45)
   assert.equal(payload.status, 0)
   resolveWrite({})
   await request
@@ -680,11 +879,16 @@ test('权益派发核对有效期合并，过期课时不计入预计余额', ()
   const { page } = distributionPage()
   page.onSelectMember({ currentTarget: { dataset: { memberId: 'student' } } })
   page.onSelectPackage({ currentTarget: { dataset: { packageId: 'pack' } } })
-  page.onExpiryDateChange({ detail: { value: '2099-01-01' } })
+  assert.equal(page.onExpiryDateChange, undefined)
   assert.equal(page.data.preview.expiry, '2099-12-31')
   assert.equal(page.data.preview.after, 14)
   page.data.selectedMember.groupExpiry = '2020-01-01'
   page.refreshPreview()
+  assert.equal(Date.parse(page.data.preview.expiry) - Date.parse(page.data.preview.startDate), 179 * 86400000)
+  page.data.pageData.packageOptions[1].validDays = 1
+  page.onSelectPackage({ currentTarget: { dataset: { packageId: 'private' } } })
+  assert.equal(page.data.preview.expiry, page.data.preview.startDate)
+  page.onSelectPackage({ currentTarget: { dataset: { packageId: 'pack' } } })
   assert.equal(page.data.preview.before, 0)
   assert.equal(page.data.preview.after, 10)
 })
@@ -692,7 +896,13 @@ test('权益派发核对有效期合并，过期课时不计入预计余额', ()
 test('权益派发提交冻结表单并阻止重复点击，成功回执采用云端有效期', async () => {
   let writes = 0
   let resolveWrite
-  const { page, calls } = distributionPage({ distributeAsset: () => { writes += 1; return new Promise((resolve) => { resolveWrite = resolve }) } })
+  const { page, calls } = distributionPage({ distributeAsset: payload => {
+    assert.equal(payload.expectedValidDays, 180)
+    assert.equal(payload.expiryDate, undefined)
+    assert.equal(payload.startDate, undefined)
+    writes += 1
+    return new Promise((resolve) => { resolveWrite = resolve })
+  } })
   page.onSelectMember({ currentTarget: { dataset: { memberId: 'student' } } })
   page.onSelectPackage({ currentTarget: { dataset: { packageId: 'pack' } } })
   const request = page.onSubmit()
@@ -831,7 +1041,7 @@ test('重复点击预约只提交一次云请求，确认内容包含扣课与�
   assert.equal(submitCount, 1)
   assert.match(calls.modals[0].content, /19:00 - 20:30/)
   assert.match(calls.modals[0].content, /扣除 1 次/)
-  assert.equal(calls.invalidations.length, 2)
+  assert.deepEqual(calls.invalidations, ['booking:', 'profile:', 'workspace:'])
 })
 
 test('游客从专属场次跳转登录时保留预约类型', async () => {
@@ -1163,7 +1373,7 @@ test('全部数据页面在空缓存首次进入时可完成云端同步', async
     realApp.onLaunch()
     realApp.applyCloudSession({ loggedIn: true, userProfile: { id: 'admin', nickname: '管理员', role: 'admin' } })
     realApp.getRuntimeSnapshotAsync = async function () { return this.getRuntimeSnapshot() }
-    const response = { rule:{rate:5,version:0},gifts:[],records:[],balance:0, coach: { id: 'admin', name: '管理员', title: '', levelLabel: '', bio: '', honors: [], photos: [], specialties: [], version: 0 }, currentStore: realApp.getCurrentStore(), stores: realApp.globalData.stores, schedules: [], plans: [], users: [], customers: [], payments: [], packages: [], myBookings: [], todayClasses: [], members: [], packageOptions: [], classInfo: { id: 'class' }, roster: [] }
+    const response = { rule:{rate:5,version:0},gifts:[],records:[],balance:0, coach: { id: 'admin', name: '管理员', title: '', levelLabel: '', bio: '', honors: [], photos: [], specialties: [], version: 0 }, currentStore: realApp.getCurrentStore(), stores: realApp.globalData.stores, schedules: [], classes: [], plans: [], users: [], customers: [], payments: [], packages: [], myBookings: [], todayClasses: [], members: [], packageOptions: [], classInfo: { id: 'class' }, roster: [] }
     const api = new Proxy({}, { get: () => async () => { reads += 1; return response } })
     const { page, app } = harness(name + '.js', api)
     Object.assign(app, realApp)
@@ -1229,7 +1439,10 @@ test('大量教练首页最多三行，选择面板分批显示且可搜索后�
   assert.equal(f.page.data.pageData.selectedCoach, null)
   f.page.onOpenCoachPicker(); assert.equal(f.page.data.pageData.visibleCoachOptions.length, 20)
   f.page.onCoachListLower(); assert.equal(f.page.data.pageData.visibleCoachOptions.length, 40)
+  const before = f.page.data.pageData
   f.page.onCoachKeywordInput({ detail: { value: '专项拳击' } })
+  assert.equal(f.page.data.pageData, before)
+  assert.equal('filteredCoachOptions' in before, false)
   assert.equal(f.page.data.pageData.visibleCoachOptions.length, 1); assert.equal(f.page.data.pageData.visibleCoachOptions[0].id, 'coach70')
   assert.equal(f.page.data.coachOptionsLimit, 20); assert.equal(f.page.data.pageData.hasMoreCoachOptions, false)
   f.page.onCoachChange({ currentTarget: { dataset: { coachId: 'coach70' } } })
@@ -1534,7 +1747,11 @@ test('相册大图使用云文件临时地址，读取失败只显示具体图�
   f.wx.cloud.getTempFileURL = async () => ({ fileList: [{ fileID: 'cloud://env/photo.jpg', status: 0, tempFileURL: 'https://photo.test/image.jpg' }] })
   let preview; f.wx.previewImage = o => { preview = o }
   await f.page.onPreviewPhoto({ currentTarget: { dataset: { url: 'cloud://env/photo.jpg' } } }); assert.equal(preview.current, 'https://photo.test/image.jpg')
-  f.wx.cloud.getTempFileURL = async () => { throw new Error('database SDK fail') }
+  let reads = 0
+  f.wx.cloud.getTempFileURL = async () => { reads++; throw new Error('database SDK fail') }
+  await f.page.onPreviewPhoto({ currentTarget: { dataset: { url: 'cloud://env/photo.jpg' } } })
+  assert.equal(reads, 0)
+  f.app._authVersion = 1
   await f.page.onPreviewPhoto({ currentTarget: { dataset: { url: 'cloud://env/photo.jpg' } } }); assert.doesNotMatch(f.calls.modals.at(-1).content, /SDK|database/)
 })
 
@@ -1668,4 +1885,150 @@ test('礼品上传后账号变化不写入草稿，失效图片保存失败释�
  await f.page.onUploadImage();assert.equal(f.page.data.draft.imageUrl,'old-image');assert.match(f.page.data.imageError,/登录状态已变化/)
  const g=giftPhotoPage({savePointGift:async()=>{throw Object.assign(Error('图片上传未完成或已失效，请重新上传'),{code:'INVALID_GIFT_IMAGE'})}})
  await g.page.onSave();assert.equal(g.page.data.pendingSave,false);assert.equal(g.storage.size,0)
+})
+
+test('首页并行恢复会话，切店丢弃旧结果，返回复用缓存且不续期，主动刷新绕过缓存', async () => {
+  const reads = [], cache = new Map()
+  let now = 0, runtime = { currentStore: { id: 's1' } }
+  const { app, page } = harness('pages/home/index.js', {
+    async getHomeViewData({ storeId }) {
+      reads.push(storeId)
+      return { currentStore: { id: storeId }, stores: [{ id: storeId }] }
+    },
+  })
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => {
+    assert.ok(reads.length)
+    runtime = { currentStore: { id: 's2' } }
+    return runtime
+  }
+  app.getHomePageData = () => ({ currentStore: runtime.currentStore })
+  app.getViewCache = (key, { maxAge = 300000 } = {}) => {
+    const entry = cache.get(key)
+    return entry && now - entry.time <= maxAge ? entry.data : null
+  }
+  app.setViewCache = (key, data) => cache.set(key, { time: now, data })
+  page.selectComponent = () => null
+  await page.onShow()
+  assert.equal(page.data.pageData.currentStore.id, 's2')
+  assert.equal(cache.has('home:s1'), false)
+  now = 50000
+  await page.onShow()
+  assert.deepEqual(reads, ['s1', 's2'])
+  now = 61000
+  await page.onShow()
+  await page.syncPageData()
+  assert.deepEqual(reads, ['s1', 's2', 's2', 's2'])
+})
+
+test('预约大厅仅复用五秒内同用户同日期数据，重试和换用户重新查询', async () => {
+  const cache = new Map(), reads = []
+  const { app, page } = harness('pages/booking/index.js', {
+    async getBookingViewData({ userId }) { reads.push(userId); return { schedules: [], coaches: [] } },
+  })
+  const runtime = { currentStore: { id: 's1' }, userProfile: app.globalData.userProfile }
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getBookingPageData = () => ({ schedules: [] })
+  app.getViewCache = (key, options) => {
+    if (options) assert.equal(options.maxAge, 5000)
+    return cache.get(key)
+  }
+  app.setViewCache = (key, data) => cache.set(key, data)
+  await page.onShow()
+  await page.onShow()
+  assert.deepEqual(reads, ['user'])
+  await page.syncPageData()
+  runtime.userProfile.id = 'another'
+  await page.onShow()
+  assert.deepEqual(reads, ['user', 'user', 'another'])
+})
+
+test('排期同周切日复用数据，跨周切换和编辑其他周时更新冲突范围', async () => {
+  const calls = []
+  const { page } = schedulePage({
+    async getCoachScheduleViewData({ weekStart, conflictWeek }) {
+      calls.push([weekStart, conflictWeek])
+      return { weekStart, conflictWeek, plans: [], conflictSlots: [{ id: 'busy', fullDate: '2099-02-09', startTime: '19:00', endTime: '20:00' }] }
+    },
+  })
+  page.data.selectedDate = '2099-01-05'
+  await page.syncPageData()
+  await page.onSelectDay({ currentTarget: { dataset: { date: '2099-01-06' } } })
+  assert.equal(calls.length, 1)
+  await page.onShiftWeek({ currentTarget: { dataset: { days: 7 } } })
+  await page.onOpenEditor()
+  await page.onDateChange({ detail: { value: '2099-01-19' } })
+  assert.deepEqual(calls, [['2099-01-05', '2099-01-05'], ['2099-01-12', '2099-01-12'], ['2099-01-12', '2099-01-19']])
+  page.onRepeatWeeklyChange({ detail: { value: true } })
+  assert.equal(page.data.conflictPlans.length, 1)
+})
+
+test('团课成功仅更新对应卡片和云端余额，旧协议才重新读取', async () => {
+  let reads = 0
+  const result = { scheduleId: 'slot', nextBookedCount: 15, capacity: 15, assetUpdate: { prefix: 'group', count: 7, expiry: '2099-01-01', unlimited: false, unlimitedExpiry: '' } }
+  const { page } = harness('pages/booking/index.js', { createBooking: async () => result })
+  bookingData(page)
+  const other = { id: 'other' }
+  page.data.pageData.schedules.push(other)
+  page.syncPageData = async () => { reads++ }
+  await page.bookSchedule('slot')
+  const item = page.data.pageData.schedules[0]
+  assert.equal(item.isBooked, true)
+  assert.equal(item.isFull, true)
+  assert.equal(item.progressPercent, 100)
+  assert.equal(page.data.pageData.assets.groupCount, 7)
+  assert.equal(page.data.pageData.schedules[1], other)
+  assert.equal(reads, 0)
+  bookingData(page)
+  delete result.assetUpdate
+  await page.bookSchedule('slot')
+  assert.equal(reads, 1)
+})
+
+test('自选私教成功后只新增占用时段，不限次不误扣余额', async () => {
+  const { page } = privatePage({ createPrivateBooking: async () => ({
+    scheduleId: 'direct', assetUpdate: { prefix: 'private', count: 3, expiry: '', unlimited: true, unlimitedExpiry: '2099-12-31' },
+  }) })
+  let reads = 0
+  page.syncPageData = async () => { reads++ }
+  await page.onBookPrivate()
+  assert.equal(reads, 0)
+  assert.equal(page.data.pageData.assets.privateCount, 3)
+  assert.equal(page.data.pageData.assets.privateUnlimited, true)
+  assert.equal(page.data.pageData.privateBusyTimes[0].timeRange, '10:00 - 11:00')
+})
+
+test('门店大图另存420像素缩略图，压缩失败仍保留可预览原图', async () => {
+  const f = storeGalleryPage({ getMediaUploadData: async () => ({ userId: 'user', prefix: 'profile-media/owner/' }) })
+  photoAPIs(f)
+  const widths = []
+  f.wx.compressImage = o => { widths.push(o.compressedWidth); o.success({ tempFilePath: '/' + o.compressedWidth }) }
+  f.wx.getFileSystemManager = () => ({ getFileInfo: o => o.success({ size: o.filePath === '/420' ? 12000 : 110000 }) })
+  await f.page.onChooseGalleryPhoto({ currentTarget: { dataset: { index: 0 } } })
+  const photo = f.page.data.galleryDraft[0]
+  assert.deepEqual(widths, [1600, 420])
+  assert.equal(photo.thumbUrl, photo.url.replace('.jpg', '_thumb.jpg'))
+  f.wx.compressImage = o => o.fail({})
+  await f.page.onChooseGalleryPhoto({ currentTarget: { dataset: { index: 0 } } })
+  assert.equal(f.page.data.galleryDraft[0].thumbUrl, '')
+  assert.match(f.page.data.galleryDraft[0].url, /^cloud:/)
+})
+
+test('大图预览复用临时文件和签名，文件失效后回退到远程地址', async () => {
+  const f = harness('pages/coach/index.js')
+  const url = 'cloud://env/coach.jpg'
+  f.page.data.coach = { photos: [url] }
+  let downloads = 0, signs = 0, preview
+  f.wx.cloud.downloadFile = async () => { downloads++; return { tempFilePath: '/tmp/coach.jpg' } }
+  f.wx.cloud.getTempFileURL = async () => { signs++; return { fileList: [{ fileID: url, status: 0, tempFileURL: 'https://example.test/photo.jpg' }] } }
+  f.wx.previewImage = o => { preview = o }
+  const open = () => f.page.onPreviewPhoto({ currentTarget: { dataset: { url } } })
+  await open(); await open()
+  assert.equal(downloads, 1); assert.equal(signs, 1)
+  assert.equal(preview.current, '/tmp/coach.jpg')
+  preview.fail({ errMsg: 'file missing' })
+  assert.equal(preview.current, 'https://example.test/photo.jpg')
+  await open()
+  assert.equal(downloads, 2)
 })

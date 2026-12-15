@@ -13,7 +13,7 @@ function decorateWorkspacePageData(pageData) {
 const safeData = pageData || {}
 const actions = (safeData.quickActions || []).slice()
 if (!actions.some((item) => item && item.id === 'bookings')) {
-actions.unshift({ id: 'bookings', title: '课程表', desc: '查看全部待上团课、专属预约与学员名单。' })
+actions.unshift({ id: 'bookings', title: '课程表', desc: '查看全部待上团课、私教预约与学员名单。' })
 }
 return Object.assign({}, safeData, {
 quickActions: actions,
@@ -65,7 +65,7 @@ return
 app.setViewCache(buildWorkspaceCacheKey(runtime), pageData)
 this.setData({
 runtime,
-pageData: decorateWorkspacePageData(pageData),
+workspaceReady: true, pageData: decorateWorkspacePageData(pageData),
 hasPermission: ['coach', 'admin'].includes(runtime.role),
 avatarText: runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '教',
 })
@@ -76,7 +76,7 @@ return
 this.setData({ pageError: getUserMessage(error, "加载失败，请重试") })
 this.setData({
 runtime,
-pageData: decorateWorkspacePageData(app.getWorkspacePageData()),
+pageData: this.data.workspaceReady ? this.data.pageData : decorateWorkspacePageData(app.getWorkspacePageData()),
 hasPermission: ['coach', 'admin'].includes(runtime.role),
 avatarText: runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '教',
 })
@@ -87,12 +87,14 @@ this.setData({ pageLoading: false })
 hydratePageData(runtime) {
 const app = getApp()
 if (!runtime || !runtime.isAuthenticated) {
+this.setData({ hasPermission: false, workspaceReady: false, pageData: {} })
 return false
 }
 const cachedPageData = app.getViewCache(buildWorkspaceCacheKey(runtime))
-const pageData = cachedPageData || app.getWorkspacePageData()
+const keep = this.data.workspaceReady && buildWorkspaceCacheKey(this.data.runtime) === buildWorkspaceCacheKey(runtime)
+const pageData = cachedPageData || (keep ? this.data.pageData : app.getWorkspacePageData())
 this.setData({
-runtime,
+runtime, workspaceReady: Boolean(cachedPageData || keep),
 pageData: decorateWorkspacePageData(pageData),
 hasPermission: ['coach', 'admin'].includes(runtime.role),
 avatarText: runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '教',

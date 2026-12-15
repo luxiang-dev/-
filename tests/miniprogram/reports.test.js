@@ -84,3 +84,20 @@ test('editing filters during a pending query does not enable exporting the old r
   finish(f.followup); await query
   assert.equal(f.page.data.followupDirty, true); await f.page.onExport(); assert.equal(f.exports.length, 0)
 })
+
+test('报表仅渲染当前批次，导出保留全部数据', async () => {
+  const f = pageFixture({ api: { getBusinessReportData: async () => ({ payments: Array.from({ length: 65 }, (_, id) => ({ id })) }) } })
+  await f.page.syncPageData()
+  assert.equal(f.page.data.followup.customers, undefined)
+  assert.equal(f.page.data.visibleCustomers.length, 30)
+  f.page.onMoreCustomers()
+  assert.equal(f.page.data.visibleCustomers.length, 60)
+  await f.page.onExport()
+  assert.equal(f.exports[0].filter(row => /^姓名\d/.test(row[0])).length, 75)
+  f.page.data.mode = 'report'
+  await f.page.syncPageData()
+  assert.equal(f.page.data.report.payments, undefined)
+  assert.equal(f.page.data.report.paymentCount, 65)
+  f.page.onReachBottom()
+  assert.equal(f.page.data.visiblePayments.length, 60)
+})

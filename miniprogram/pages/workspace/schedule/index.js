@@ -53,9 +53,11 @@ selectedStoreName: pageData.currentStore ? pageData.currentStore.name : '',
 selectedStoreAddress: pageData.currentStore ? pageData.currentStore.address : '',
 }
 }
-function buildScheduleCacheKey(runtime, storeId) {
+function buildScheduleCacheKey(runtime, storeId, data) {
 const userId = runtime && runtime.userProfile && runtime.userProfile.id ? runtime.userProfile.id : 'guest'
-return 'workspace:schedule:' + userId + ':' + (storeId || 'default')
+const week = scheduleCalendar.weekStart(data.selectedDate)
+const conflictWeek = data.editorOpen ? scheduleCalendar.weekStart(data.fullDate) : week
+return ['workspace', 'schedule', userId, runtime.role, storeId || 'default', week, conflictWeek].join(':')
 }
 Page(withPageState({
 data: {
@@ -107,9 +109,12 @@ return
 }
 const targetStoreId = selectedStoreId || this.data.storeId || runtime.currentStore.id
 this.hydratePageData(runtime, targetStoreId)
+const cacheKey = buildScheduleCacheKey(runtime, targetStoreId, this.data)
 try {
 const pageData = normalizeSchedulePageData(await businessApi.getCoachScheduleViewData({
 storeId: targetStoreId,
+weekStart: scheduleCalendar.weekStart(this.data.selectedDate),
+conflictWeek: scheduleCalendar.weekStart(this.data.editorOpen ? this.data.fullDate : this.data.selectedDate),
 allCoaches: runtime.role === 'admin',
 coachId: runtime.userProfile.id,
 }), runtime)
@@ -135,7 +140,7 @@ scheduleNotice = '当天课程同步失败，请下拉刷新重试。'
 if (!scheduleNotice && pageData.plans.some((plan) => !plan.fullDate)) scheduleNotice = '部分课程日期信息不完整，请刷新同步；当前仅显示日期已确认的课程。'
 }
 const selection = getStoreSelection(pageData, targetStoreId)
-app.setViewCache(buildScheduleCacheKey(runtime, targetStoreId), pageData)
+app.setViewCache(cacheKey, pageData)
 this.setData({
 runtime,
 pageData,
@@ -150,7 +155,7 @@ if (this._syncRequestId !== requestId) {
 return
 }
 this.setData({ pageError: getUserMessage(error, "加载失败，请重试") })
-const localPageData = normalizeSchedulePageData(app.getViewCache(buildScheduleCacheKey(runtime, targetStoreId)) || app.getScheduleManagePageData(targetStoreId), runtime)
+const localPageData = normalizeSchedulePageData(app.getViewCache(buildScheduleCacheKey(runtime, targetStoreId, this.data)) || app.getScheduleManagePageData(targetStoreId), runtime)
 const selection = getStoreSelection(localPageData, targetStoreId)
 this.setData({
 runtime,
@@ -168,7 +173,7 @@ if (!runtime || !runtime.isAuthenticated) {
 return false
 }
 const targetStoreId = storeId || (runtime.currentStore && runtime.currentStore.id)
-const cachedPageData = app.getViewCache(buildScheduleCacheKey(runtime, targetStoreId))
+const cachedPageData = app.getViewCache(buildScheduleCacheKey(runtime, targetStoreId, this.data))
 const pageData = normalizeSchedulePageData(cachedPageData || app.getScheduleManagePageData(targetStoreId), runtime)
 const selection = getStoreSelection(pageData, targetStoreId)
 this.setData({
@@ -186,25 +191,19 @@ refreshCalendar() {
 const plans = this.data.pageData.plans || []
 this.setData(Object.assign(scheduleCalendar.calendar(plans, this.data.selectedDate, this.data.filterType), {
 repeatDates: scheduleCalendar.repeatDates(this.data.fullDate, this.data.repeatWeekly),
-conflictPlans: scheduleCalendar.conflicts(plans.filter(plan => !plan.coachId || plan.coachId === this.data.runtime.userProfile?.id), this.data.fullDate, this.data.startTime, this.data.endTime, this.data.repeatWeekly),
+conflictPlans: scheduleCalendar.conflicts(this.data.pageData.conflictSlots || plans.filter(plan => !plan.coachId || plan.coachId === this.data.runtime.userProfile?.id), this.data.fullDate, this.data.startTime, this.data.endTime, this.data.repeatWeekly),
 }))
 },
-onSelectDay(event) {
-this.setData({ selectedDate: event.currentTarget.dataset.date })
+selectCalendarDate(selectedDate) {
+const changedWeek = scheduleCalendar.weekStart(selectedDate) !== scheduleCalendar.weekStart(this.data.selectedDate)
+this.setData({ selectedDate })
+if (changedWeek) return this.syncPageData()
 this.refreshCalendar()
 },
-onCalendarDateChange(event) {
-this.setData({ selectedDate: event.detail.value })
-this.refreshCalendar()
-},
-onShiftWeek(event) {
-this.setData({ selectedDate: scheduleCalendar.shiftDate(this.data.selectedDate, Number(event.currentTarget.dataset.days)) })
-this.refreshCalendar()
-},
-onToday() {
-this.setData({ selectedDate: scheduleCalendar.dateKey(new Date()) })
-this.refreshCalendar()
-},
+onSelectDay(event) { return this.selectCalendarDate(event.currentTarget.dataset.date) },
+onCalendarDateChange(event) { return this.selectCalendarDate(event.detail.value) },
+onShiftWeek(event) { return this.selectCalendarDate(scheduleCalendar.shiftDate(this.data.selectedDate, Number(event.currentTarget.dataset.days))) },
+onToday() { return this.selectCalendarDate(scheduleCalendar.dateKey(new Date())) },
 onFilter(event) {
 this.setData({ filterType: event.currentTarget.dataset.type })
 this.refreshCalendar()
@@ -212,8 +211,8 @@ this.refreshCalendar()
 onOpenEditor() {
 if (this.data.submitting || this.data.pageBusy || this.data.pageError) return
 const fullDate = this.data.selectedDate < this.data.minDate ? this.data.minDate : this.data.selectedDate
-this.onDateChange({ detail: { value: fullDate } })
 this.setData({ editorOpen: true })
+return this.onDateChange({ detail: { value: fullDate } })
 },
 onCloseEditor() { if (!this.data.submitting) this.setData({ editorOpen: false }) },
 onAdjustClass(event) { navigateTo({ url: '/pages/workspace/adjust/index?classId=' + encodeURIComponent(event.currentTarget.dataset.id) }) },
@@ -237,6 +236,10 @@ const fullDate = event.detail.value
 const weekDay = scheduleCalendar.parseDate(fullDate).getUTCDay()
 const option = WEEKDAY_OPTIONS.find((item) => item.value === weekDay)
 this.setData({ fullDate, dateLabel: fullDate.slice(5).replace('-', '/'), weekDay, weekLabel: option.label })
+const loadedWeek = this.data.pageData.conflictWeek || scheduleCalendar.weekStart(this.data.selectedDate)
+if (this.data.editorOpen && (this.data.pageBusy || loadedWeek !== scheduleCalendar.weekStart(fullDate))) {
+return this.syncPageData()
+}
 this.refreshCalendar()
 },
 onTimeChange(event) {

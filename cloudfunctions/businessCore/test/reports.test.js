@@ -117,3 +117,34 @@ test('缺少课种的历史收款仍计实收，不猜测为私教或误判续�
   assert.equal(result.data.summary.incomeText, '200.00'); assert.equal(result.data.summary.renewals, 0)
   for (const p of result.data.payments) { assert.equal(p.type, '未记录'); assert.equal(p.purchaseLabel, '历史顺序未确认') }
 })
+
+test('跟进和经营报表仅查询门店相关数据，非归属客户按未撤销的派发关联', async () => {
+  const f = await fixture()
+  f.customer('linked', { home_store_id: '' })
+  f.customer('reversed', { home_store_id: '' })
+  f.payment('grant', { user_id: 'linked' })
+  f.payment('void', { user_id: 'reversed', reversed: true })
+  f.schedule('s1')
+  f.booking('b1', { user_id: 'linked' })
+  const { db } = f.state
+  const collection = db.collection
+  const reads = []
+  db.collection = name => {
+    const query = collection(name), where = query.where
+    query.where = filter => {
+      reads.push(name)
+      assert.ok(filter._id || filter.openid || filter.home_store_id || filter.store_id || filter.user_id || filter.schedule_id, name)
+      return where(filter)
+    }
+    return query
+  }
+  const follow = await f.call('getCustomerFollowUpData', { storeId: 'gaoxin', filter: 'all' })
+  assert.equal(follow.success, true, follow.message)
+  assert.deepEqual(Array.from(follow.data.customers, c => c.id), ['linked'])
+  assert.equal(reads.includes('biz_package'), false)
+  reads.length = 0
+  const report = await f.call('getBusinessReportData', { storeId: 'gaoxin', startDate: date(-1), endDate: date(0) })
+  assert.equal(report.success, true, report.message)
+  assert.equal(report.data.summary.checkins, 1)
+  assert.equal(reads.includes('user_asset'), false)
+})

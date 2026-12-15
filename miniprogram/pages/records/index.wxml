@@ -22,7 +22,7 @@
 </view>
 <view wx:if="{{assets}}" class="hero-balances">
 <view class="balance-cell">
-<view class="balance-label">{{i18n.t('专属训练', language)}}</view>
+<view class="balance-label">{{i18n.t('私教训练', language)}}</view>
 <view class="balance-value">{{assets.privateUnlimited ? i18n.t('无限', language) : assets.privateCount}}<text wx:if="{{!assets.privateUnlimited}}" class="balance-unit">{{i18n.t('次', language)}}</text></view>
 <view class="balance-sub">{{i18n.f('已核销 {0} 次', [summary.privateUsed], language)}}</view>
 </view>

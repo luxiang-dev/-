@@ -1,7 +1,12 @@
 const { getUserMessage } = require('../../../utils/user-feedback')
 const withPageState = require('../../../utils/page-state')
 const businessApi = require('../../../utils/business-api')
-const { confirmAction, showFeedback, reLaunch } = require('../../../utils/interaction')
+const { showModal, confirmAction, showFeedback, reLaunch } = require('../../../utils/interaction')
+function validPeriod(days) {
+if (Number.isInteger(days) && days > 0 && days <= 3650) return true
+showFeedback({ title: '有效期须为 1 至 3650 天', icon: 'none' })
+return false
+}
 function formatPrice(price) {
 return Number(price || 0).toFixed(2)
 }
@@ -220,7 +225,7 @@ createForm: Object.assign({}, this.data.createForm, { [field]: event.detail.valu
 onCreateTypeChange(event) {
 if (this.data.creatingPackage) return
 const type = event.currentTarget.dataset.value
-if (!['group', 'private'].includes(type)) return
+if (type === this.data.createForm.type || !['group', 'private'].includes(type)) return
 this.setData({
 createForm: Object.assign({}, this.data.createForm, { type, validDays: type === 'group' ? '180' : '365' }),
 })
@@ -235,6 +240,28 @@ if (this.data.creatingPackage) return
 this.setData({
 createForm: Object.assign({}, this.data.createForm, { status: event.detail.value ? 1 : 0 }),
 })
+},
+clearPackageCache() {
+for (const prefix of ['admin:', 'home:', 'workspace:distribute:']) getApp().removeViewCacheByPrefix(prefix)
+},
+async onEditValidity(event) {
+if (this.data.submittingPackageId || !this.data.hasPermission) return
+const id = event.currentTarget.dataset.id
+const pack = this.data.pageData.packages.find(item => item.id === id)
+if (!pack) return
+this.setData({ submittingPackageId: id })
+try {
+const result = await showModal({ title: '默认有效期（天）', editable: true, content: String(pack.validDays) })
+const validDays = Number(result.content)
+if (!result.confirm || !validPeriod(validDays) || validDays === pack.validDays) return
+await businessApi.updatePackageValidity({ targetPackageId: id, validDays })
+this.clearPackageCache()
+await this.syncPageData()
+} catch (error) {
+showFeedback({ title: getUserMessage(error), icon: 'none' })
+} finally {
+this.setData({ submittingPackageId: '' })
+}
 },
 async onTogglePackageStatus(event) {
 if (this.data.submittingPackageId || this.data.creatingPackage || !this.data.hasPermission || this.data.pageError || this.data.pageBusy) {
@@ -265,10 +292,7 @@ showFeedback({
 title: nextStatus === 1 ? '套餐已上架' : '套餐已下架',
 icon: 'success',
 })
-const app = getApp()
-app.removeViewCacheByPrefix('admin:')
-app.removeViewCacheByPrefix('home:')
-app.removeViewCacheByPrefix('workspace:distribute:')
+this.clearPackageCache()
 await this.syncPageData()
 } catch (error) {
 showFeedback({
@@ -316,13 +340,15 @@ icon: 'none',
 })
 return
 }
+const validDays = Number(form.validDays)
+if (!validPeriod(validDays)) return
 this.setData({ creatingPackage: true })
 try {
-if (!await confirmAction({ title: Number(form.status) === 1 ? '创建并上架套餐' : '创建下架套餐', contentParts: [name + '\n', unlimited ? { text: '期限内无限次 · ¥{0}', values: [formatPrice(price)] } : { text: '{0} 节 · ¥{1}', values: [lessons, formatPrice(price)] }, '\n', { text: Number(form.status) === 1 ? '创建后立即展示并可派发。' : '创建后暂不展示，审核内容后可再上架。' }] })) return
+if (!await confirmAction({ title: Number(form.status) === 1 ? '创建并上架套餐' : '创建下架套餐', contentParts: [name + '\n', { text: '有效期 {0} 天', values: [validDays] }, '\n', unlimited ? { text: '期限内无限次 · ¥{0}', values: [formatPrice(price)] } : { text: '{0} 节 · ¥{1}', values: [lessons, formatPrice(price)] }, '\n', { text: Number(form.status) === 1 ? '创建后立即展示并可派发。' : '创建后暂不展示，审核内容后可再上架。' }] })) return
 await businessApi.createPackage({
 name,
 type: form.type, usageMode: form.usageMode,
-lessons: Math.floor(lessons),
+lessons, validDays,
 price,
 status: Number(form.status) === 1 ? 1 : 0,
 })
@@ -330,10 +356,7 @@ showFeedback({
 title: '套餐已创建',
 icon: 'success',
 })
-const app = getApp()
-app.removeViewCacheByPrefix('admin:')
-app.removeViewCacheByPrefix('home:')
-app.removeViewCacheByPrefix('workspace:distribute:')
+this.clearPackageCache()
 this.setData({
 showCreatePopup: false,
 createForm: buildDefaultCreateForm(),

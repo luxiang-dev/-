@@ -48,7 +48,7 @@ roleLabel: profile.roleLabel || '',
 }
 }
 function getAssetLabelByType(type) {
-return type === 'group' ? '团体' : '专属'
+return type === 'group' ? '团体' : '私教'
 }
 function buildClassSummary(schedule, roster) {
 const safeRoster = roster || []

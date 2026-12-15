@@ -39,9 +39,9 @@
 .booking-card-cover .booking-card-status.is-disabled{background:rgba(240,241,234,.94)}
 .booking-card-info{margin-top:20rpx}
 .booking-card-title{margin-top:6rpx;font-size:34rpx;line-height:1.38;color:#20251f;font-weight:700;word-break:break-word}
-.booking-card-meta{display:flex;align-items:baseline;gap:14rpx;margin-top:12rpx;font-size:23rpx;line-height:1.5}
-.booking-meta-label{flex-shrink:0;color:#8b9085}
-.booking-meta-value{min-width:0;color:#545b4f;font-weight:500;word-break:break-word}
+.booking-card-meta{display:flex;align-items:baseline;gap:18rpx;margin-top:10rpx;font-size:25rpx;line-height:1.5}
+.booking-meta-label{flex-shrink:0;color:#72796e}
+.booking-meta-value{min-width:0;color:#343d33;font-weight:500;word-break:break-word}
 .booking-card-footer{display:flex;align-items:center;justify-content:space-between;gap:24rpx;margin-top:22rpx;padding-top:20rpx;border-top:1rpx solid #eeefe7}
 .booking-capacity{flex:1;min-width:0}
 .capacity-label{font-size:21rpx;color:#8b9085}
@@ -99,3 +99,12 @@
 .private-pending-details{margin:14rpx 0;color:#20251f;font-size:26rpx;font-weight:500;line-height:1.65;overflow-wrap:anywhere}
 .private-note{margin-top:18rpx}
 .locale-page .private-time-card button,.locale-page .private-pending button{width:100%;height:auto;margin:20rpx 0 0}
+.booking-title-row picker{min-width:0;max-width:54%;flex-shrink:0}
+.row-between .booking-card-title{min-width:0}
+.booking-page .booking-title-row .store-badge{max-width:100%;gap:10rpx;font-size:24rpx}
+.booking-title-row .store-badge text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.staff-count{flex-shrink:0;color:#687164;font-size:23rpx}
+.staff-count text{color:#26392e;font-weight:600;font-size:27rpx;margin-left:6rpx}
+.staff-class-actions{width:100%;gap:18rpx}
+.staff-class-actions button.primary-button{flex:1.25;box-shadow:none}
+.staff-class-actions button.secondary-button{background:#f4f6f1;color:#293d32;border-color:#d7dfd5}
