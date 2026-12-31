@@ -73,7 +73,6 @@ onOpenGifts() { navigateTo({ url: '/pages/admin/gifts/index' }) },
 onOpenLogs() { navigateTo({ url: '/pages/admin/logs/index' }) },
 onOpenReports() { navigateTo({ url: '/pages/admin/reports/index' }) },
 onOpenCorrections() { navigateTo({ url: '/pages/workspace/adjust/index?storeId=' + encodeURIComponent(this.data.runtime.currentStore.id) }) },
-onOpenOperations() { navigateTo({ url: '/pages/workspace/index' }) },
 onOpenStorePicker() {
 const stores = this.data.runtime.stores || []
 if (!stores.length) { showFeedback({ title: '暂无可选门店，请先启用门店', icon: 'none' }); return }

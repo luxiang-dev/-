@@ -84,7 +84,6 @@
 .locale-page button.private-coach-all{width:100%;margin-top:12rpx;background:#f3f4ec;border-color:#e2e4da;color:#27372d}
 .locale-page button.private-coach-select[disabled],.locale-page button.private-coach-control[disabled],.locale-page button.private-coach-all[disabled]{opacity:.5}
 .private-coach-empty{padding-bottom:8rpx}
-.coach-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .coach-more-hint{padding:24rpx;text-align:center;color:#7c8276;font-size:22rpx;line-height:1.5}
 .private-time-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14rpx;margin-top:20rpx}
 .private-time-picker{display:block;min-width:0;padding:18rpx 20rpx;border:1rpx solid #dfe2d8;border-radius:16rpx;background:#f6f6f0}
@@ -108,3 +107,10 @@
 .staff-class-actions{width:100%;gap:18rpx}
 .staff-class-actions button.primary-button{flex:1.25;box-shadow:none}
 .staff-class-actions button.secondary-button{background:#f4f6f1;color:#293d32;border-color:#d7dfd5}
+
+.staff-scope{display:grid;grid-template-columns:1fr 1fr;gap:8rpx;margin-bottom:16rpx}
+.staff-scope .active{background:#27372d}
+.booking-type-switch.staff-types{grid-template-columns:repeat(3,minmax(0,1fr))}
+.staff-date{padding:22rpx 0 4rpx;font-size:25rpx;color:#27372d;text-align:center}
+
+.private-coach-meta,.coach-option-meta{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}

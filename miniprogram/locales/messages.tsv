@@ -214,7 +214,6 @@ ONE泰拳格斗馆|ONE Muay Thai|ONE Muay Thai|ONE มวยไทย|ONE Muay T
 确认这次训练|Confirm this session|Confirmer cette séance|ยืนยันคลาสนี้|Termin bestätigen|この練習を確定|इस सत्र की पुष्टि करें
 将扣除 1 次权益，剩余 {0} 次。开课前 2 小时可取消。|Uses 1 credit; {0} remain. Cancel more than 2 hours before class.|Utilise 1 crédit ; {0} restants. Annulation plus de 2 h avant.|หัก1สิทธิ์ เหลือ {0} ครั้ง ยกเลิกก่อนเริ่มมากกว่า2ชั่วโมง|Verbraucht 1 Einheit; {0} verbleiben. Über 2 Stunden vorher stornierbar.|1回消費、残り{0}回。開始2時間より前に取消可。|1 क्रेडिट कटेगा; {0} बचेगा। 2 घंटे से अधिक पहले रद्द कर सकते हैं।
 预约成功|Booked successfully|Réservation confirmée|จองสำเร็จ|Erfolgreich gebucht|予約完了|बुकिंग सफल
-今日没有待核销的场次|No pending check-ins today.|Aucune présence à valider aujourd'hui.|วันนี้ไม่มีคลาสรอยืนยัน|Heute keine ausstehenden Check-ins.|本日の未確認の出席はありません。|आज कोई लंबित चेक-इन नहीं।
 未命名学员|Unnamed member|Élève sans nom|ลูกค้าไม่ระบุชื่อ|Unbenanntes Mitglied|会員名未設定|अनाम सदस्य
 未命名套餐|Unnamed package|Formule sans nom|แพ็กเกจไม่ระบุชื่อ|Unbenanntes Paket|プラン名未設定|अनाम पैकेज
 微信转账|WeChat transfer|Virement WeChat|โอนWeChat|WeChat-Überweisung|WeChat送金|WeChat ट्रांसफ़र
@@ -324,12 +323,6 @@ ONE泰拳格斗馆|ONE Muay Thai|ONE Muay Thai|ONE มวยไทย|ONE Muay T
 门店运营管理员|Location administrator|Administrateur de salle|ผู้ดูแลสาขา|Standortadministrator|店舗管理者|शाखा प्रशासक
 同类型套餐的课时合并使用，下方派发记录展示原套餐和增加课时。|Credits of the same type are merged. Records show original packages and added sessions.|Les crédits du même type fusionnent. Les opérations affichent formules et séances ajoutées.|รวมสิทธิ์ประเภทเดียวกัน บันทึกแสดงแพ็กเกจเดิมและครั้งที่เพิ่ม|Gleiche Guthabenarten werden zusammengeführt. Einträge zeigen ursprüngliche Pakete und zusätzliche Einheiten.|同種の回数を合算。履歴には元のプランと追加回数を表示。|समान प्रकार के क्रेडिट जुड़ेंगे। रिकॉर्ड में मूल पैकेज और जोड़े सत्र दिखेंगे।
 线下人工核销|Offline manual check-in|Validation manuelle en salle|ยืนยันนอกระบบด้วยตนเอง|Manueller Vor-Ort-Check-in|店頭手動出席|ऑफलाइन मैन्युअल चेक-इन
-线下收款后给学员加权益，并形成审计流水。|Grant credits after payment and create an audit record.|Attribuer les crédits après paiement avec une trace d'audit.|รับเงินแล้วเพิ่มสิทธิ์และบันทึกตรวจสอบ|Nach Zahlung Guthaben vergeben und Prüfprotokoll erstellen.|入金後に回数を付与し、監査記録を作成。|भुगतान के बाद क्रेडिट दें और ऑडिट रिकॉर्ड बनाएँ।
-进入单节名单，扫码或手动核销到场学员。|Open a session roster and confirm members by scan or manually.|Ouvrir une liste et valider par scan ou manuellement.|เปิดรายชื่อคลาส ยืนยันด้วยสแกนหรือด้วยตนเอง|Liste öffnen und Mitglieder per Scan oder manuell bestätigen.|名簿を開き、スキャンまたは手動で出席確認。|सत्र सूची खोलें और स्कैन या हाथ से पुष्टि करें।
-管理近期排期并临时新增场次计划。|Manage upcoming schedules and add sessions.|Gérer les prochains cours et ajouter des séances.|จัดการตารางที่จะถึงและเพิ่มคลาส|Kommende Termine verwalten und Einheiten hinzufügen.|直近の予定を管理し追加枠を設定。|आगामी समय-सारणी प्रबंधित करें और सत्र जोड़ें।
-为线下预约学员登记训练并扣减课时。|Record offline member training and deduct credits.|Enregistrer les élèves hors ligne et déduire les crédits.|บันทึกลูกค้านอกระบบและหักสิทธิ์|Offline-Training erfassen und Guthaben abbuchen.|店頭予約会員の練習を記録し回数を消費。|ऑफलाइन सदस्य का प्रशिक्षण दर्ज करें और क्रेडिट काटें।
-登记线下预约学员的训练并扣减课时。|Record offline training and deduct credits.|Enregistrer le cours hors ligne et déduire les crédits.|บันทึกฝึกนอกระบบและหักสิทธิ์|Offline-Training erfassen und Guthaben abbuchen.|店頭練習を記録し回数を消費。|ऑफलाइन प्रशिक्षण दर्ज कर क्रेडिट काटें।
-确认学员到场与缺席。|Confirm attendance and absence.|Confirmer présences et absences.|ยืนยันมาและขาด|Anwesenheit und Abwesenheit bestätigen.|会員の出席・欠席を確認。|उपस्थिति और अनुपस्थिति की पुष्टि करें।
 确认恢复营业|Confirm reopening|Confirmer la réouverture|ยืนยันเปิดสาขา|Wiedereröffnung bestätigen|営業再開を確定|फिर खोलने की पुष्टि करें
 确认停用门店|Confirm location deactivation|Confirmer la désactivation|ยืนยันปิดสาขา|Standortdeaktivierung bestätigen|店舗停止を確定|शाखा बंद करने की पुष्टि करें
 门店已停用|Location disabled|Salle désactivée|ปิดสาขาแล้ว|Standort deaktiviert|店舗停止済み|शाखा बंद हुई
@@ -341,3 +334,5 @@ ONE泰拳格斗馆|ONE Muay Thai|ONE Muay Thai|ONE มวยไทย|ONE Muay T
 请选择收款方式|Choose a payment method.|Choisissez un mode de paiement.|เลือกวิธีชำระเงิน|Zahlungsart wählen.|支払方法を選択。|भुगतान विधि चुनें।
 请先使用场馆人员账号登录|Sign in with a gym staff account.|Connectez-vous avec un compte personnel.|เข้าสู่ระบบด้วยบัญชีบุคลากรยิม|Mit Personalkonto anmelden.|スタッフアカウントでログインしてください。|जिम कर्मचारी खाते से लॉग इन करें।
 实收金额不能小于 0|Amount received cannot be negative.|Le montant reçu ne peut pas être négatif.|ยอดรับต้องไม่ติดลบ|Erhaltener Betrag darf nicht negativ sein.|入金額は0以上です。|प्राप्त राशि ऋणात्मक नहीं हो सकती।
+我的待上课程|My upcoming classes|Mes prochains cours|คลาสที่ฉันจะสอน|Meine nächsten Kurse|担当予定のレッスン|मेरी आगामी कक्षाएँ
+暂无待上课程|No upcoming classes|Aucun cours à venir|ไม่มีคลาสที่กำลังจะมาถึง|Keine anstehenden Kurse|予定されているレッスンはありません|कोई आगामी कक्षा नहीं

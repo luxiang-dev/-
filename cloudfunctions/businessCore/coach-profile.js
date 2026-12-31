@@ -17,9 +17,11 @@ function text(value, max, label) {
   if (typeof value !== 'string' || value.trim().length > max) invalid(label)
   return value.trim()
 }
-function lines(value, maxItems, maxLength, label) {
+function lines(value, maxItems, maxLength, label, maxTotal, totalLabel) {
   if (!Array.isArray(value) || value.length > maxItems) invalid(label)
-  return [...new Set(value.map(item => text(item, maxLength, label)).filter(Boolean))]
+  const items = [...new Set(value.map(item => text(item, maxLength, label)).filter(Boolean))]
+  if (maxTotal && items.join('\n').length > maxTotal) invalid(totalLabel)
+  return items
 }
 function validateFile(fileId, userId, env) {
   if (typeof fileId !== 'string' || !fileId.startsWith('cloud://') || fileId.length > 500) invalid('请重新上传本人的图片')
@@ -72,11 +74,11 @@ module.exports = function createCoachProfiles({ db, collections: C, cloud, getDo
     async updateCoachProfile(event) {
       const payload = event.payload || {}
       const patch = {
-        coach_title: text(payload.title, 60, '教练头衔不能超过60个字符'),
-        level_label: text(payload.levelLabel, 60, '资历不能超过60个字符'),
-        bio: text(payload.bio, 2000, '个人介绍不能超过2000个字符'),
-        specialties: lines(payload.specialties, 10, 40, '最多10项擅长，每项不超过40个字符'),
-        coach_honors: lines(payload.honors, 10, 200, '最多10项荣誉，每项不超过200个字符'),
+        coach_title: text(payload.title, 600, '教练头衔不能超过600个字符'),
+        level_label: text(payload.levelLabel, 600, '资历不能超过600个字符'),
+        bio: text(payload.bio, 20000, '个人介绍不能超过20000个字符'),
+        specialties: lines(payload.specialties, 100, 400, '最多100项擅长，每项不超过400个字符', 5000, '擅长领域不能超过5000个字符'),
+        coach_honors: lines(payload.honors, 100, 2000, '最多100项荣誉，每项不超过2000个字符', 21000, '荣誉与资质不能超过21000个字符'),
         coach_photos: lines(payload.photos, 6, 500, '最多上传6张照片'),
       }
       const original = await ownUser(event); staff(original)

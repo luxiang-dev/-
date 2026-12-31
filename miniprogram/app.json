@@ -10,7 +10,7 @@
     "pages/bookings/index",
     "pages/records/index",
     "pages/workspace/index",
-    "pages/workspace/bookings/index",
+    "pages/workspace/performance/index",
     "pages/workspace/distribute/index",
     "pages/workspace/class/index",
     "pages/workspace/manual/index",

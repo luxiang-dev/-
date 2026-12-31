@@ -8,8 +8,8 @@
 <view class="art-header-shade"></view>
 <view class="art-header-content">
 <view class="headline-row booking-title-row">
-<view class="page-title">{{i18n.f('训练预约', [], language)}}</view>
-<picker mode="selector" range="{{runtime.stores}}" range-key="name" value="{{storeIndex}}" bindchange="onStoreChange" disabled="{{pageBusy || !runtime.stores.length}}">
+<view class="page-title">{{i18n.t(runtime.isStaff ? '课程表' : '训练预约', language)}}</view>
+<picker wx:if="{{!staffUpcoming}}" mode="selector" range="{{runtime.stores}}" range-key="name" value="{{storeIndex}}" bindchange="onStoreChange" disabled="{{pageBusy || !runtime.stores.length}}">
   <view class="store-badge"><text>{{runtime.currentStore.name || i18n.t('选择门店', language)}}</text>⌄</view>
 </picker>
 </view>
@@ -18,11 +18,20 @@
 </view>
 </view>
 <view class="card booking-controls">
-<view class="booking-type-switch">
+<view wx:if="{{runtime.isStaff}}" class="staff-scope">
+<view class="booking-type-tab {{!staffUpcoming ? 'active' : ''}}" data-scope="day" bindtap="onStaffScope">{{i18n.t('按日查看', language)}}</view>
+<view class="booking-type-tab {{staffUpcoming ? 'active' : ''}}" data-scope="upcoming" bindtap="onStaffScope">{{i18n.t('我的待上课程', language)}}</view>
+</view>
+<view class="booking-type-switch {{runtime.isStaff ? 'staff-types' : ''}}">
+<view wx:if="{{runtime.isStaff}}" class="booking-type-tab {{filters.type === 'all' ? 'active' : ''}}" data-type="all" bindtap="onTypeChange">{{i18n.t('全部', language)}}</view>
 <view class="booking-type-tab {{pageData.filters.type === 'group' ? 'active' : ''}}" data-type="group" bindtap="onTypeChange">{{i18n.f('团体训练', [], language)}}</view>
 <view class="booking-type-tab {{pageData.filters.type === 'private' ? 'active' : ''}}" data-type="private" bindtap="onTypeChange">{{i18n.f('私教训练', [], language)}}</view>
 </view>
-<view wx:if="{{runtime.isStaff || filters.type === 'group'}}" class="date-grid">
+<view wx:if="{{staffUpcoming}}" class="card-desc">{{i18n.t('全部门店', language)}}</view>
+<picker wx:if="{{runtime.isStaff && !staffUpcoming}}" mode="date" value="{{filters.dateKey}}" start="{{pageData.dates[0].key}}" bindchange="onStaffDate">
+<view class="staff-date">{{i18n.t('请选择日期', language)}} · {{filters.dateKey}} ⌄</view>
+</picker>
+<view wx:if="{{!staffUpcoming && (runtime.isStaff || filters.type === 'group')}}" class="date-grid">
 <view wx:for="{{pageData.dates}}" wx:key="key" class="date-card {{pageData.filters.dateKey === item.key ? 'active' : ''}}" data-date-key="{{item.key}}" bindtap="onDateChange" hover-class="tap-feedback">
 <view class="date-card-kicker">{{i18n.t(item.displayWeekday, language)}}</view>
 <view class="date-card-label">{{item.displayMonthDay}}</view>
@@ -33,8 +42,8 @@
 <view class="booking-section-heading"><view class="section-title">{{i18n.t(runtime.isStaff ? '训练安排与记录' : '可预约场次', language)}}</view><text wx:if="{{!pageBusy || bookingReady}}" class="booking-result-count">{{i18n.f('{0} 个场次', [pageData.resultCount || 0], language)}}</text></view>
 <view wx:if="{{pageBusy && !bookingReady && !pageError && !pageData.schedules.length}}" aria-hidden="true" class="loading-card"><view class="loading-shape loading-photo"></view><view class="loading-row"><view class="loading-copy"><view class="loading-shape"></view><view class="loading-shape"></view></view><view class="loading-shape loading-caption"></view></view></view>
 <view wx:if="{{!pageBusy && !pageError && pageData.schedules.length === 0}}" class="empty-state">
-<view class="empty-state-title">{{i18n.f('这一天还没有安排训练', [], language)}}</view>
-<view class="empty-state-desc">{{i18n.t(runtime.role === 'coach' ? '请选择日期' : '试试其他日期，或切换门店。', language)}}</view>
+<view class="empty-state-title">{{i18n.t(staffUpcoming ? '暂无待上课程' : '这一天还没有安排训练', language)}}</view>
+<view wx:if="{{!staffUpcoming}}" class="empty-state-desc">{{i18n.t(runtime.role === 'coach' ? '请选择日期' : '试试其他日期，或切换门店。', language)}}</view>
 </view>
 <view wx:for="{{pageData.schedules}}" wx:key="id" class="booking-schedule-card {{item.isBooked ? 'is-booked' : item.isFull ? 'is-full' : ''}}">
 <view class="booking-card-cover">
@@ -55,7 +64,7 @@
 </view>
 <view class="booking-card-info">
 <view class="row-between">
-<view class="booking-card-title">{{item.title}}</view>
+<view class="booking-card-title"><text wx:if="{{staffUpcoming}}">{{item.fullDate}} · </text><text wx:if="{{runtime.isStaff && filters.type === 'all'}}">{{i18n.t(item.type === 'private' ? '私教' : '团课', language)}} · </text>{{item.title}}</view>
 <view wx:if="{{runtime.isStaff}}" class="staff-count">{{i18n.t('预约人数', language)}} <text>{{item.progressText}}</text></view>
 </view>
 <view class="booking-card-meta"><text class="booking-meta-label">{{i18n.f('教练', [], language)}}</text><text class="booking-meta-value">{{item.coachName}}</text></view>
@@ -173,7 +182,7 @@ loading="{{bookingId === item.id}}" disabled="{{item.isBooked || item.isFull || 
 <view class="coach-option-name">{{item.name}}</view>
 </view>
 <view class="coach-option-meta">{{item.titleIsDefault ? i18n.t('场馆人员', language) : item.title}}</view>
-<view class="coach-option-meta coach-summary">{{item.summaryText}}</view>
+<view class="coach-option-meta">{{item.summaryText}}</view>
 <view class="private-coach-link">{{i18n.t('查看教练介绍 ›', language)}}</view>
 </view>
 <button class="private-coach-select" data-coach-id="{{item.id}}" catchtap="onCoachChange" disabled="{{privateSubmitting || privatePending}}">{{i18n.t(filters.coachId === item.id ? '已选择' : '选择', language)}}</button>

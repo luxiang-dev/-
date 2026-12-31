@@ -111,6 +111,8 @@ test('预约大厅原生模板按身份展示预约或名单核销操作', { ski
     data.pageData.schedules = [{ id: 'class', title: '今日训练测试', pendingCount: 3 }]
     context.input = JSON.stringify(data)
     const result = contents(render(vm.runInContext('JSON.parse(input)', context), {}))
+    assert.equal(result.includes('课程表'), role !== 'client')
+    assert.equal(result.includes('我的待上课程'), role !== 'client')
     assert.match(result, /今日训练测试/)
     if (role === 'client') {
       assert.match(result, /预约训练/)
@@ -173,10 +175,10 @@ test('首屏等待仅显示局部骨架，已有内容及错误状态不显示�
   assert.deepEqual(errors, [])
 })
 
-test('工作台原生模板展示教练与管理员本人业绩和每日明细，普通会员不可见', { skip: !fs.existsSync(wcc) }, () => {
-  const page = 'miniprogram/pages/workspace/index.wxml'
+test('独立业绩页原生模板展示教练与管理员本人业绩和每日明细，普通会员不可见', { skip: !fs.existsSync(wcc) }, () => {
+  const page = 'miniprogram/pages/workspace/performance/index.wxml'
   const { context, errors } = compiledRuntime([page, 'miniprogram/utils/i18n.wxs'], root)
-  const data = fixtures('workspace', new URLSearchParams('expanded=1'))
+  const data = fixtures('workspace/performance', new URLSearchParams('expanded=1'))
   const render = context.$gwx(page)
   function read() {
     context.input = JSON.stringify(data)
@@ -200,12 +202,13 @@ test('工作台原生模板展示教练与管理员本人业绩和每日明细�
     assert.ok(content.includes(text.translate('每月业绩', language)))
     assert.ok(content.includes('2025-02') && content.includes('¥880.99') && !content.includes('¥980.00'))
   }
+  data.hasPermission = false
   data.runtime = { ...data.runtime, role: 'client', isStaff: false }
   assert.ok(!read().includes('¥8650.00'))
   assert.deepEqual(errors, [])
 })
 
-test('个人页的我的业绩入口仅对教练和管理员显示并直达工作台', { skip: !fs.existsSync(wcc) }, () => {
+test('个人页按角色收起会员服务，业绩统一由工作台进入', { skip: !fs.existsSync(wcc) }, () => {
   const page = 'miniprogram/pages/profile/index.wxml'
   const { context, errors } = compiledRuntime([page, 'miniprogram/utils/i18n.wxs'], root)
   const render = context.$gwx(page)
@@ -214,8 +217,56 @@ test('个人页的我的业绩入口仅对教练和管理员显示并直达工�
     data.language = 'zh'
     context.input = JSON.stringify(data)
     const tree = render(vm.runInContext('JSON.parse(input)', context), {})
-    assert.equal(contents(tree).includes('我的业绩'), role !== 'client')
-    assert.equal(JSON.stringify(tree).includes('/pages/workspace/index?section=performance'), role !== 'client')
+    assert.ok(!contents(tree).includes('我的业绩'))
+    assert.equal(contents(tree).includes('会员服务'), role !== 'client')
+    assert.equal(contents(tree).includes('我的训练权益'), role === 'client')
+    assert.equal(contents(tree).includes('我的教练资料'), role === 'coach')
+    data.memberExpanded = true
+    context.input = JSON.stringify(data)
+    assert.ok(contents(render(vm.runInContext('JSON.parse(input)', context), {})).includes('我的训练权益'))
   }
+  assert.deepEqual(errors, [])
+})
+
+test('工作台只显示业绩摘要，管理员看板无重复工作台入口', { skip: !fs.existsSync(wcc) }, () => {
+  const pages = ['workspace', 'admin'].map(name => 'miniprogram/pages/' + name + '/index.wxml')
+  const { context, errors } = compiledRuntime([...pages, 'miniprogram/utils/i18n.wxs'], root)
+  for (const [index, name] of ['workspace', 'admin'].entries()) {
+    const data = fixtures(name, new URLSearchParams('role=admin'))
+    data.language = 'zh'
+    context.input = JSON.stringify(data)
+    const tree = context.$gwx(pages[index])(vm.runInContext('JSON.parse(input)', context), {})
+    const content = contents(tree)
+    if (name === 'workspace') {
+      assert.ok(JSON.stringify(tree).includes('/pages/workspace/performance/index'))
+      assert.ok(content.includes('¥8650.00') && !content.includes('每日明细'))
+      for (const label of ['排期管理', '权益派发', '人工核销']) assert.ok(content.includes(label))
+      assert.ok(!content.includes('到场核销'))
+    } else assert.ok(!content.includes('训练运营') && content.includes('权益派发记录'))
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('教练编辑页五个文字字段均自动增高并显示对应字数上限', { skip: !fs.existsSync(wcc) }, () => {
+  const page = 'miniprogram/pages/coach/edit/index.wxml'
+  const { context, errors } = compiledRuntime([page, 'miniprogram/utils/i18n.wxs'], root)
+  const render = context.$gwx(page)
+  const fields = {}
+  function collect(node, output) {
+    if (node.tag === 'wx-textarea') {
+      const attr = node.attr
+      assert.equal(attr.autoHeight, true)
+      fields[attr['data-field']] = Number(attr.maxlength)
+      assert.ok(output.includes(attr.value.length + ' / ' + attr.maxlength))
+    }
+    for (const child of node.children || []) collect(child, output)
+  }
+  for (const section of ['basic', 'intro']) {
+    const data = fixtures('coach/edit', new URLSearchParams('section=' + section))
+    context.input = JSON.stringify(data)
+    const tree = render(vm.runInContext('JSON.parse(input)', context), {})
+    collect(tree, contents(tree))
+  }
+  assert.deepEqual(fields, { title: 600, levelLabel: 600, specialties: 5000, bio: 20000, honors: 21000 })
   assert.deepEqual(errors, [])
 })

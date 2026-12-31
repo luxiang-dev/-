@@ -101,3 +101,10 @@ test('报表仅渲染当前批次，导出保留全部数据', async () => {
   f.page.onReachBottom()
   assert.equal(f.page.data.visiblePayments.length, 60)
 })
+
+test('报表入口避免依赖微信运行时缺失的 objectWithoutPropertiesLoose 模块', () => {
+  for (const page of ['workspace/performance', 'admin/reports']) {
+    const source = fs.readFileSync('miniprogram/pages/' + page + '/index.js', 'utf8')
+    assert.doesNotMatch(source, /(?:const|let|var)\s*\{[^{}]*\.\.\.[^{}]*\}\s*=/, page)
+  }
+})

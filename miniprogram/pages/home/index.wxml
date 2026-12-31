@@ -18,6 +18,7 @@
 <view wx:if="{{pageData.currentStore.id}}" class="home-hero-link" bindtap="onViewStore" hover-class="tap-feedback">{{i18n.f('查看门店介绍与位置 ↗', [], language)}}</view>
 </view>
 </view>
+<block wx:if="{{!runtime.isStaff}}">
 <view class="home-section-head"><view class="section-heading">{{i18n.f('训练预约', [], language)}}</view></view>
 <view class="home-training-grid">
 <button class="home-training-card" data-type="group" bindtap="goBooking" hover-class="tap-feedback">
@@ -29,7 +30,8 @@
 <view class="training-card-footer"><text>{{i18n.f('选择预约教练', [], language)}}</text><text aria-hidden="true">↗</text></view>
 </button>
 </view>
-<view class="home-member-links"><view bindtap="goMySchedule" hover-class="tap-feedback"><text class="member-link-title">{{i18n.f('我的预约', [], language)}}</text><text class="member-link-desc">{{i18n.f('查看训练安排', [], language)}}</text><text class="member-link-arrow">›</text></view><view bindtap="goIdentityQr" hover-class="tap-feedback"><text class="member-link-title">{{i18n.f('到店身份码', [], language)}}</text><text class="member-link-desc">{{i18n.f('出示给场馆人员', [], language)}}</text><text class="member-link-arrow">›</text></view></view>
+<view class="home-member-links"><view bindtap="goIdentityQr" hover-class="tap-feedback"><text class="member-link-title">{{i18n.f('到店身份码', [], language)}}</text><text class="member-link-desc">{{i18n.f('出示给场馆人员', [], language)}}</text><text class="member-link-arrow">›</text></view></view>
+</block>
 <view wx:if="{{pageData.heroNotice}}" class="home-notice" bindtap="onBellTap" hover-class="tap-feedback"><view class="notice-dot"></view><text class="notice-copy">{{i18n.t(pageData.heroNotice, language)}}</text><text>›</text></view>
 <block wx:if="{{pageData.galleryList.length}}"><view class="home-section-head"><view class="section-heading">{{i18n.f('场馆实景', [], language)}}</view><view class="inline-link" data-index="0" bindtap="onPreviewGallery">{{i18n.f('查看实景 ↗', [], language)}}</view></view>
 <scroll-view class="facility-scroll" scroll-x="true" show-scrollbar="false"><view wx:for="{{pageData.galleryList}}" wx:key="url" class="facility-card" data-index="{{index}}" bindtap="onPreviewGallery" hover-class="tap-feedback"><image class="facility-image" src="{{index === 0 ? item.url : item.thumbUrl || item.url}}" data-list="gallery" data-index="{{index}}" data-thumb="{{item.thumbUrl}}" binderror="onThumbnailError" mode="aspectFill" lazy-load="{{true}}"></image><view class="facility-caption"><text>{{item.title ? (item.defaultTitle ? i18n.t(item.title, language) : item.title) : i18n.f('场馆照片 {0}', [index + 1], language)}}</text></view></view></scroll-view></block>

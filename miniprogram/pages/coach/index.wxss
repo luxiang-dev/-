@@ -15,8 +15,8 @@
 .coach-hero-main{flex:1;min-width:0;overflow-wrap:anywhere}
 .coach-kicker{color:rgba(245,244,239,.68);font-size:21rpx;font-weight:600;line-height:1.5}
 .coach-name{margin:6rpx 0;color:#fff;font-size:46rpx;line-height:1.22;font-weight:700}
-.coach-title{color:rgba(245,244,239,.88);font-size:25rpx;line-height:1.55}
-.coach-level{display:inline-block;margin-top:10rpx;padding:4rpx 14rpx;border-radius:999rpx;background:rgba(199,69,45,.9);color:#fff;font-size:21rpx;font-weight:600;line-height:1.45}
+.coach-title{white-space:pre-wrap;color:rgba(245,244,239,.88);font-size:25rpx;line-height:1.55}
+.coach-level{display:inline-block;white-space:pre-wrap;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;margin-top:10rpx;padding:4rpx 14rpx;border-radius:999rpx;background:rgba(199,69,45,.9);color:#fff;font-size:21rpx;font-weight:600;line-height:1.45}
 .coach-hero-stripe{position:relative;height:6rpx;width:36%;background:#c7452d;border-radius:0 6rpx 0 0}
 .coach-section{margin-top:24rpx;padding:28rpx;min-width:0;border-radius:24rpx;border:1rpx solid rgba(32,37,31,.075);background:#fff;box-shadow:0 8rpx 24rpx rgba(32,37,31,.045)}
 .coach-section-title{display:flex;align-items:center;gap:14rpx;color:#20251f;font-size:29rpx;font-weight:700;line-height:1.4;margin-bottom:22rpx;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
 .coach-section-line{width:6rpx;height:26rpx;border-radius:4rpx;background:#c7452d;flex-shrink:0}
 .coach-specialties{background:#fff}
 .coach-tags{display:flex;gap:12rpx;flex-wrap:wrap}
-.coach-tags text{display:inline-block;max-width:100%;padding:10rpx 22rpx;background:#f3f4ec;border:1rpx solid #dfe2d8;border-radius:999rpx;color:#27372d;font-size:24rpx;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.coach-tags text{display:inline-block;box-sizing:border-box;max-width:100%;padding:10rpx 22rpx;background:#f3f4ec;border:1rpx solid #dfe2d8;border-radius:999rpx;color:#27372d;font-size:24rpx;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .coach-credentials{border-top:4rpx solid #c7452d}
 .honor-heading-mark{color:#c7452d;flex-shrink:0;font-size:26rpx}
 .coach-honor{display:flex;align-items:flex-start;gap:18rpx;padding:20rpx 0;border-top:1rpx solid #eeefe7;font-size:26rpx;line-height:1.68}

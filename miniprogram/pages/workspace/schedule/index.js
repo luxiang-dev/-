@@ -1,7 +1,7 @@
 const { getUserMessage } = require('../../../utils/user-feedback')
 const withPageState = require('../../../utils/page-state')
 const businessApi = require('../../../utils/business-api')
-const { confirmAction, showFeedback, navigateTo, reLaunch, showActionSheet } = require('../../../utils/interaction')
+const { confirmAction, showFeedback, navigateTo, openClassRoster, reLaunch, showActionSheet } = require('../../../utils/interaction')
 const scheduleCalendar = require('../../../utils/schedule-calendar')
 const WEEKDAY_OPTIONS = [
 { value: 1, label: '周一' },
@@ -217,7 +217,7 @@ return this.onDateChange({ detail: { value: fullDate } })
 onCloseEditor() { if (!this.data.submitting) this.setData({ editorOpen: false }) },
 onAdjustClass(event) { navigateTo({ url: '/pages/workspace/adjust/index?classId=' + encodeURIComponent(event.currentTarget.dataset.id) }) },
 onOpenClass(event) {
-navigateTo({ url: '/pages/workspace/class/index?classId=' + encodeURIComponent(event.currentTarget.dataset.id) })
+openClassRoster(event.currentTarget.dataset.id)
 },
 onInput(event) {
 if (this.data.submitting) return

@@ -1,6 +1,6 @@
 .admin-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16rpx;margin-top:20rpx}
 .admin-tool-card{display:flex;flex-direction:column;justify-content:space-between;min-height:148rpx;padding:24rpx 22rpx;border:1rpx solid #e6e7de;border-radius:20rpx;background:#fafaf6}
-.admin-tool-card.primary{border-color:#f0d3c8;background:linear-gradient(145deg,#fdf3ef 0%,#fff 100%);box-shadow:0 8rpx 20rpx rgba(199,69,45,.08)}
+.admin-tool-card.primary{grid-column:1 / -1;min-height:96rpx;border-color:#f0d3c8;background:linear-gradient(145deg,#fdf3ef 0%,#fff 100%);box-shadow:0 8rpx 20rpx rgba(199,69,45,.08)}
 .admin-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10rpx}
 .admin-card-title{font-size:28rpx;line-height:1.35;color:#20251f;font-weight:700}
 .admin-tool-card.primary .admin-card-title{color:#b63d27}

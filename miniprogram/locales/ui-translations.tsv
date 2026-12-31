@@ -13,7 +13,7 @@
 12|Focus on your technique and goals|Vos techniques et objectifs|เน้นทักษะและเป้าหมายของคุณ|Technik und Ziele im Fokus|動作と目標に集中|अपनी तकनीक और लक्ष्यों पर ध्यान दें
 13|View personal sessions|Voir les séances individuelles|ดูคลาสส่วนตัว|Einzeltermine ansehen|個人枠を見る|व्यक्तिगत सत्र देखें
 14|My bookings|Mes réservations|การจองของฉัน|Meine Buchungen|予約一覧|मेरी बुकिंग
-15|View your schedule|Voir votre planning|ดูตารางฝึก|Trainingsplan ansehen|予定を見る|अपनी समय-सारणी देखें
+15|Member services|Services aux adhérents|บริการสมาชิก|Mitgliederservice|会員サービス|सदस्य सेवाएँ
 16|Check-in code|Code d'identification|รหัสแสดงตัว|Check-in-Code|来館確認コード|चेक-इन कोड
 17|Show to gym staff|À présenter au personnel|แสดงให้พนักงาน|Dem Personal zeigen|スタッフに提示|जिम कर्मचारियों को दिखाएँ
 18|A place to train with purpose|Un lieu pour vous entraîner|พื้นที่สำหรับการฝึกอย่างจริงจัง|Raum für dein Training|本気で練習できる場所|लगन से प्रशिक्षण की जगह
@@ -303,8 +303,8 @@
 302|{0} · Operator {1} · {2}|{0} · Opérateur {1} · {2}|{0} · ผู้ดำเนินการ {1} · {2}|{0} · Bearbeiter {1} · {2}|{0}・操作者 {1}・{2}|{0} · कर्मचारी {1} · {2}
 303|Actual training: {0}|Entraînement réel : {0}|ฝึกจริง: {0}|Tatsächliches Training: {0}|実際の練習：{0}|वास्तविक प्रशिक्षण: {0}
 304|Manage locations|Gérer les salles|จัดการสาขา|Standorte verwalten|店舗管理|शाखाएँ प्रबंधित करें
-305|Training operations|Gestion des entraînements|จัดการการฝึก|Trainingsbetrieb|トレーニング運営|प्रशिक्षण संचालन
-306|Credits, scheduling and attendance|Crédits, planning et présences|สิทธิ์ ตาราง และเข้าฝึก|Guthaben, Termine und Anwesenheit|回数付与・予定・出席|क्रेडिट, समय-सारणी और उपस्थिति
+305|Schedule|Planning|ตารางคลาส|Kursplan|時間割|समय सारणी
+306|By day|Par jour|รายวัน|Tagesansicht|日別|दिन के अनुसार
 307|People and permissions|Personnes et autorisations|บุคลากรและสิทธิ์|Personen und Rechte|人員・権限管理|लोग और अनुमतियाँ
 308|Manage people and account access|Gérer personnes et accès|จัดการบุคลากรและสิทธิ์บัญชี|Personen und Kontozugriff verwalten|人員とアカウント権限管理|लोग और खाते की पहुँच प्रबंधित करें
 309|Package availability|Disponibilité des formules|สถานะแพ็กเกจ|Paketverfügbarkeit|プラン公開設定|पैकेज उपलब्धता

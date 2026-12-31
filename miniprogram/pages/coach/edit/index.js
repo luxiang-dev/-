@@ -27,8 +27,9 @@ onInput(event) {
 if (!this.data.ready || this.data.saving || this.data.uploading) return
 const field = event.currentTarget.dataset.field
 if (!['title', 'levelLabel', 'bio', 'specialties', 'honors'].includes(field)) return
-this.setData({ draft: Object.assign({}, this.data.draft, { [field]: event.detail.value }), dirty: true, formError: '' })
-this.updateLeaveAlert()
+const firstEdit = !this.data.dirty
+this.setData({ ['draft.' + field]: event.detail.value, dirty: true, formError: '' })
+if (firstEdit) this.updateLeaveAlert()
 },
 onEditSection(event) {
 const section = event.currentTarget.dataset.section
@@ -71,8 +72,8 @@ onPreviewPhoto(event) { return media.previewPhotos(this.data.draft.photos, event
 async onSave() {
 if (!this.data.ready || !this.data.canEdit || this.data.saving || this.data.uploading || this.data.pageBusy || this.data.pageError) return
 const form = this.data.draft, specialties = split(form.specialties), honors = split(form.honors)
-if (specialties.length > 10 || specialties.some(v => v.length > 40)) return this.setData({ formError: '最多10项擅长，每项不超过40个字符' })
-if (honors.length > 10 || honors.some(v => v.length > 200)) return this.setData({ formError: '最多10项荣誉，每项不超过200个字符' })
+if (specialties.length > 100 || specialties.some(v => v.length > 400)) return this.setData({ formError: '最多100项擅长，每项不超过400个字符' })
+if (honors.length > 100 || honors.some(v => v.length > 2000)) return this.setData({ formError: '最多100项荣誉，每项不超过2000个字符' })
 this.setData({ saving: true, formError: '' })
 try {
 await media.sameUser(this.data.runtime.userProfile.id)

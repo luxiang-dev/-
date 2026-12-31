@@ -40,7 +40,10 @@ if (/cancel|取消/i.test(String(error && (error.errMsg || error.message) || '')
 showFeedback({ title: getUserMessage(error, fallback), icon: 'none' })
 } }))
 }
-module.exports = { confirmAction, showFeedback, showModal,
+function openClassRoster(classId) {
+  if (classId) return navigate({ url: '/pages/workspace/class/index?classId=' + encodeURIComponent(classId) }, 'navigateTo')
+}
+module.exports = { openClassRoster, confirmAction, showFeedback, showModal,
 navigateTo: (options) => navigate(options, 'navigateTo'),
 redirectTo: (options) => navigate(options, 'redirectTo'),
 reLaunch: (options) => navigate(options, 'reLaunch'),

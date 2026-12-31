@@ -1,0 +1,5 @@
+.performance{font-variant-numeric:tabular-nums}
+.performance-scope,.performance-labels{font-size:22rpx;color:#757a70}
+.performance-grid{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:12rpx;margin:26rpx 0;color:#62695f;font-size:23rpx;line-height:1.4;overflow-wrap:anywhere}
+.performance-number{font-weight:700;color:#20251f;font-size:39rpx;margin-bottom:6rpx}
+.performance-income{color:#b8422e}

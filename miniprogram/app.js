@@ -1,4 +1,4 @@
-const { ROLE_LIST, STORE_LIST, GALLERY_LIST, COACH_QUICK_ACTIONS } = require('./utils/app-config')
+const { ROLE_LIST, STORE_LIST, GALLERY_LIST } = require('./utils/app-config')
 const businessApi = require('./utils/business-api')
 const AUTH_REFRESH_INTERVAL = 60000
 const VIEW_CACHE_TTL = 5 * 60 * 1000
@@ -90,7 +90,6 @@ classRosterMap: {},
 coachScheduleBoard: [],
 assets: { privateCount: 0, groupCount: 0, privateExpiry: '', groupExpiry: '' },
 todayClasses: [],
-coachQuickActions: deepClone(COACH_QUICK_ACTIONS),
 auditOverview: { addedPrivateLessons: 0, addedGroupLessons: 0, incomeAmount: 0, writeOffCount: 0 },
 auditLogs: [],
 trainingStats: { monthLessons: 0, streakDays: 0, totalLessons: 0 },
@@ -129,7 +128,7 @@ getTabItems() {
 const role = this.globalData.role
 const baseTabs = [
 { key: 'home', label: '首页', path: '/pages/home/index' },
-{ key: 'booking', label: '预约', path: '/pages/booking/index' },
+{ key: 'booking', label: role === 'coach' || role === 'admin' ? '课程表' : '预约', path: '/pages/booking/index' },
 ]
 if (role === 'coach' || role === 'admin') {
 baseTabs.push({ key: 'workspace', label: '工作台', path: '/pages/workspace/index' })
@@ -444,7 +443,6 @@ const roster = this.globalData.classRosterMap[item.id] || []
 return buildClassSummary(item, roster)
 })
 return {
-quickActions: deepClone(this.globalData.coachQuickActions),
 todayClasses,
 currentStore: this.getCurrentStore(),
 }

@@ -67,13 +67,21 @@ inviteStateReady: false,
 inviteBound: false,
 inviteBoundCode: '',
 },
+toggleMemberServices() {
+const memberExpanded = !this.data.memberExpanded
+this.setData({ memberExpanded })
+if (memberExpanded) return this.syncPageData()
+this._syncRequestId = (this._syncRequestId || 0) + 1
+this.stopDynamicCodeTicker()
+this.setData({ identityExpanded: false, inviteExpanded: false })
+},
 onLoad(options) {
 this.targetSection = options.section
-this.setData({ identityExpanded: options.section === 'identity' })
+this.setData({ memberExpanded: ['identity', 'bookings'].includes(options.section), identityExpanded: options.section === 'identity' })
 },
 onShow() {
 this.syncPageData()
-this.startDynamicCodeTicker()
+if (this.data.identityExpanded) this.startDynamicCodeTicker()
 if (this.data.inviteExpanded) this.loadInviteState()
 },
 onHide() {
@@ -105,6 +113,10 @@ return
 }
 const avatarText = runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '人'
 this.hydratePageData(runtime)
+if (runtime.isStaff && !this.data.memberExpanded) {
+this.stopDynamicCodeTicker()
+return
+}
 this.refreshDynamicCode(runtime)
 try {
 const pageData = await businessApi.getProfileViewData({
@@ -148,17 +160,22 @@ runtime: runtime || {}, profileReady: false, pageData: {},
 })
 return false
 }
+const avatarText = (runtime.userProfile.nickname || '人').slice(0, 1)
+const phone = String(runtime.userProfile.phone || '')
+const maskedPhone = phone ? phone.slice(0, 3) + '****' + phone.slice(-4) : '未绑定'
+if (runtime.isStaff && !this.data.memberExpanded) {
+this.setData({ runtime, pageData: {}, profileReady: false, maskedPhone, avatarText })
+return false
+}
 const cacheKey = buildProfileCacheKey(runtime)
 const cachedPageData = app.getViewCache(cacheKey)
 const keep = this.data.profileReady && buildProfileCacheKey(this.data.runtime) === cacheKey
 const pageData = cachedPageData || (keep ? this.data.pageData : app.getProfilePageData())
-const avatarText = runtime.userProfile.nickname ? runtime.userProfile.nickname.slice(0, 1) : '人'
-const phone = String(runtime.userProfile.phone || '')
 this.setData({
 runtime, profileReady: Boolean(cachedPageData || keep),
 pageData: decorateProfilePageData(pageData),
 avatarText,
-maskedPhone: phone ? phone.slice(0, 3) + '****' + phone.slice(-4) : '未绑定',
+maskedPhone,
 })
 return Boolean(cachedPageData)
 },
@@ -264,7 +281,10 @@ if (request === this._inviteRequest) this.setData({ inviteError: getUserMessage(
 },
 onToggleIdentity() {
 this.setData({ identityExpanded: !this.data.identityExpanded }, () => {
-if (this.data.identityExpanded) this.refreshDynamicCode()
+if (this.data.identityExpanded) {
+this.startDynamicCodeTicker()
+this.refreshDynamicCode()
+} else this.stopDynamicCodeTicker()
 })
 },
 onRetryQr() { this.refreshDynamicCode() },

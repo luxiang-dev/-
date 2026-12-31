@@ -422,14 +422,6 @@ const HOME_NOTICES = [
 
 const { galleryView } = require('./store-gallery')
 
-const COACH_QUICK_ACTIONS = [
-  { id: 'bookings', title: '课程表', desc: '查看全部待上团课、私教预约与学员名单。' },
-  { id: 'distribute', title: '权益派发', desc: '线下收款后给学员加权益，并形成审计流水。' },
-  { id: 'class', title: '到场核销', desc: '进入单节名单，扫码或手动核销到场学员。' },
-  { id: 'schedule', title: '排期管理', desc: '管理近期排期并临时新增场次计划。' },
-  { id: 'manual', title: '人工核销', desc: '为线下预约学员登记训练并扣减课时。' },
-]
-
 function buildSuccess(data) {
   return {
     success: true,
@@ -1362,7 +1354,6 @@ async function getWorkspaceViewData(event) {
 
     return buildSuccess({
       currentStore,
-      quickActions: COACH_QUICK_ACTIONS.slice(),
       todayClasses,
       todayDate: businessDate(),
       summary: {
@@ -1378,7 +1369,8 @@ async function getWorkspaceViewData(event) {
 async function getCoachBookingsViewData(event) {
   const payload = event.payload || {}
   const coachId = payload.coachId || (event.operator && event.operator._id)
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(payload.dateKey) ? payload.dateKey : ''
+  const upcoming = payload.upcoming === true
+  const day = !upcoming && /^\d{4}-\d{2}-\d{2}$/.test(payload.dateKey) ? payload.dateKey : ''
   if (!coachId) {
     return buildFail('请先确认教练身份', 'INVALID_COACH_BOOKINGS_VIEW_PAYLOAD')
   }
@@ -1389,14 +1381,22 @@ async function getCoachBookingsViewData(event) {
     const scope = day && isAdmin(event.operator) ? {} : { coach_id: coachId }
     if (day) scope.store_id = selected ? selected.id : ''
     if (day) scope.start_time = scheduleDay(day)
+    if (upcoming) {
+      scope.coach_id = event.operator._id
+      scope.start_time = _.gte(businessDate())
+    }
     const schedules = await listAllCollection(COLLECTIONS.CLASS_SCHEDULE, { is_deleted: false, ...scope })
-    const { bySchedule, userMap } = await loadRosters(schedules, true, Boolean(day))
     const storeMap = new Map(stores.map((s) => [s._id, s]))
     const today = businessDate()
-    const classes = schedules
-      .filter((item) => !day || (businessDate(item.start_time) === day && mapAssetTypeToPageType(item.class_type) === payload.type))
+    const now = Date.now()
+    const visible = schedules
+      .filter((item) => !upcoming || parseBusinessTime(item.end_time) > now)
+      .filter((item) => !day || businessDate(item.start_time) === day)
+      .filter((item) => !payload.type || payload.type === 'all' || mapAssetTypeToPageType(item.class_type) === payload.type)
       .filter((item) => !item.manual_only && Number(item.status) !== SCHEDULE_STATUS.COACH_CANCELLED)
       .filter((item) => !(item.direct_private && Number(item.booked_count || 0) === 0))
+    const { bySchedule, userMap } = await loadRosters(visible, true, Boolean(day || upcoming))
+    const classes = visible
       .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
       .map((item) => {
         const bookedMembers = buildBookedMembers(item._id, bySchedule.get(item._id), userMap)
@@ -1417,7 +1417,7 @@ async function getCoachBookingsViewData(event) {
           storeName: (storeMap.get(item.store_id) && storeMap.get(item.store_id).name) || item.store_name || item.venue || '',
           capacity: Number(item.max_capacity || 0),
           bookedCount: bookedMembers.length,
-          ...(day ? {} : { bookedMembers, bookedSummary: summarizeBookedMembers(bookedMembers) }),
+          ...(day || upcoming ? {} : { bookedMembers, bookedSummary: summarizeBookedMembers(bookedMembers) }),
           pendingCount: bookedMembers.filter((m) => m.status === BOOKING_STATUS.PENDING).length,
           isUpcoming: fullDate >= today,
         }

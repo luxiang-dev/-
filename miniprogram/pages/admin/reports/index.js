@@ -27,16 +27,19 @@ const criteria = () => JSON.stringify([this.data.filter, this.data.keyword, this
 const queried = criteria()
 const followup = await api.getCustomerFollowUpData({ storeId, filter: this.data.filter, keyword: this.data.keyword, expiryDays: numeric('expiryDays'), lowBalance: numeric('lowBalance'), inactiveDays: numeric('inactiveDays') })
 if (request !== this._syncRequestId) return
-const { customers, ...overview } = followup
-this._customers = customers
+const overview = Object.assign({}, followup)
+delete overview.customers
+this._customers = followup.customers
 this.setData({ followup: overview, followupDirty: queried !== criteria(), visibleCustomers: followup.customers.slice(0, this.data.customerLimit), pageError: '' })
 } else {
 const startDate = this.data.startDate, endDate = this.data.endDate
 const report = await api.getBusinessReportData({ storeId, startDate, endDate })
 if (request !== this._syncRequestId) return
-const { payments, ...overview } = report
-this._payments = payments
-this.setData({ report: { ...overview, paymentCount: payments.length }, reportDirty: startDate !== this.data.startDate || endDate !== this.data.endDate, visiblePayments: report.payments.slice(0, this.data.paymentLimit), pageError: '' })
+const overview = Object.assign({}, report)
+delete overview.payments
+overview.paymentCount = report.payments.length
+this._payments = report.payments
+this.setData({ report: overview, reportDirty: startDate !== this.data.startDate || endDate !== this.data.endDate, visiblePayments: report.payments.slice(0, this.data.paymentLimit), pageError: '' })
 }
 } catch (e) { if (request === this._syncRequestId) this.setData({ pageError: getUserMessage(e, '跟进与报表资料暂时无法读取，请稍后重试') }) }
 },

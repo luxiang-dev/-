@@ -190,9 +190,6 @@ goBooking(event) {
 const type = event && event.currentTarget.dataset.type || 'group'
 redirectTo({ url: '/pages/booking/index?type=' + type })
 },
-goMySchedule() {
-redirectTo({ url: '/pages/profile/index?section=bookings' })
-},
 goIdentityQr() {
 redirectTo({ url: '/pages/profile/index?section=identity' })
 },

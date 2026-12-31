@@ -18,7 +18,7 @@ function createDatabase() {
   function query(name, where = {}, offset = 0, size = Infinity, orders = [], fields) {
     function rows() {
       return [...getRecords(name).values()].filter(doc => Object.entries(where).every(([key, value]) => {
-        if (value && value.range) return doc[key] >= value.min && doc[key] <= value.max
+        if (value && value.range) return doc[key] >= value.min && (value.max === undefined || doc[key] <= value.max)
         if (value && value.valuesIn) return Array.isArray(doc[key]) ? doc[key].some(item => value.valuesIn.includes(item)) : value.valuesIn.includes(doc[key])
         return doc[key] === value
       })).sort((a, b) => {
@@ -69,7 +69,7 @@ function createDatabase() {
   }
 
   state.db = {
-    command: { gte: min => ({ and: upper => ({ range: true, min, max: upper.max }) }), lte: max => ({ max }), inc: (increment) => ({ increment }), in: valuesIn => ({ valuesIn }) },
+    command: { gte: min => ({ range: true, min, and: upper => ({ range: true, min, max: upper.max }) }), lte: max => ({ max }), inc: (increment) => ({ increment }), in: valuesIn => ({ valuesIn }) },
     serverDate: () => new Date(),
     createCollection: async (name) => {
       state.createCalls += 1

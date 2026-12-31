@@ -991,6 +991,7 @@ test('管理员同时显示工作台和看板，课程名单提供线下学员�
   const { page: app } = harness('app.js')
   app.onLaunch()
   app.applyCloudSession({ loggedIn: true, userProfile: { id: 'admin', role: 'admin' } })
+  assert.equal(app.getTabItems().find(tab => tab.key === 'booking').label, '课程表')
   const paths = app.getTabItems().map((tab) => tab.path)
   assert.ok(paths.includes('/pages/workspace/index'))
   assert.ok(paths.includes('/pages/admin/index'))
@@ -1171,6 +1172,7 @@ test('退出后迟到的个人中心查询不会重新显示资料或写回旧�
     logout: async () => {},
   })
   app.getRuntimeSnapshotAsync = async () => app.getRuntimeSnapshot()
+  page.data.memberExpanded = true
   const sync = page.syncPageData()
   await started
   await page.onLogout()
@@ -1380,6 +1382,11 @@ test('全部数据页面在空缓存首次进入时可完成云端同步', async
     page.selectComponent = () => null
     await page.syncPageData()
     assert.equal(page.data.pageError, '', name + ' 首次同步失败')
+    if (name === 'pages/profile/index') {
+      assert.equal(reads, 0, '员工未展开会员服务时无需查询会员资料')
+      await page.toggleMemberServices()
+      assert.equal(page.data.profileReady, true)
+    }
     assert.equal(reads, name === 'pages/workspace/index' ? 2 : 1, name + ' 应到达真实云请求')
     assert.equal(page.data.pageBusy, false)
   }
@@ -1700,7 +1707,7 @@ test('教练表单按行整理擅长荣誉，保存失败保留草稿，成功�
 })
 test('荣誉数量限制和切换账号阻止保存，提交中不能更改或移除照片', async () => {
   let writes = 0; const f = coachEditor({ updateCoachProfile: async () => { writes++ } })
-  f.page.data.draft.honors = Array(11).fill('奖项').join('\n'); await f.page.onSave(); assert.equal(writes, 0)
+  f.page.data.draft.honors = Array(101).fill('奖项').join('\n'); await f.page.onSave(); assert.equal(writes, 0)
   f.page.data.draft.honors = ''; f.app.getRuntimeSnapshotAsync = async () => ({ isAuthenticated: true, userProfile: { id: 'other' } }); await f.page.onSave(); assert.equal(writes, 0)
   f.page.data.saving = true; f.page.data.draft.photos = ['photo']; f.page.onRemovePhoto({ currentTarget: { dataset: { url: 'photo' } } }); assert.equal(f.page.data.draft.photos.length, 1)
 })
@@ -2033,11 +2040,10 @@ test('大图预览复用临时文件和签名，文件失效后回退到远程�
   assert.equal(downloads, 2)
 })
 
-test('教练工作台切换月份丢弃旧响应，切换人员清空业绩，失败时支持独立重试', async () => {
+test('独立业绩页切换月份丢弃旧响应，切换人员清空业绩，失败时支持独立重试', async () => {
   let resolveFirst, fail = false
   const months = []
-  const { page, app } = harness('pages/workspace/index.js', {
-    async getWorkspaceViewData() { return { todayClasses: [], summary: { bookedCount: 7 } } },
+  const { page, app } = harness('pages/workspace/performance/index.js', {
     async getOwnCoachPerformance(payload) {
       months.push(payload.month)
       assert.deepEqual(Object.keys(payload), ['month'])
@@ -2054,7 +2060,6 @@ test('教练工作台切换月份丢弃旧响应，切换人员清空业绩，�
   app.getWorkspacePageData = () => ({})
   const first = page.onShow()
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(page.data.pageData.summary.bookedCount, 7)
   await page.onPerformanceMonth({ detail: { value: '2025-01' } })
   resolveFirst({ month: months[0], taught: 9 })
   await first
@@ -2076,7 +2081,7 @@ test('教练工作台切换月份丢弃旧响应，切换人员清空业绩，�
 test('每月业绩按需加载，切年后点选月份展开每日明细，迟到的年度结果不覆盖单月', async () => {
   const calls = []
   let finish
-  const { page } = harness('pages/workspace/index.js', { getOwnCoachPerformance: async ({ year, month }) => {
+  const { page } = harness('pages/workspace/performance/index.js', { getOwnCoachPerformance: async ({ year, month }) => {
     calls.push(year || month)
     if (year === '2025') return new Promise(resolve => { finish = resolve })
     return year ? { year, months: [{ month: year + '-02' }] } : { month, days: [] }
@@ -2097,7 +2102,7 @@ test('每月业绩按需加载，切年后点选月份展开每日明细，迟�
 
 test('业绩切换团课私教无需重新查询，从年度进入单月保留课种', async () => {
   let calls = 0
-  const { page } = harness('pages/workspace/index.js', { async getOwnCoachPerformance({ year }) {
+  const { page } = harness('pages/workspace/performance/index.js', { async getOwnCoachPerformance({ year }) {
     calls++
     const stats = taught => year ? { taught, months: [{ month: '2024-02', taught }] } : { taught, days: [{ date: '2024-02-02', taught }] }
     return { year, ...stats(3), byType: { group: stats(2), private: stats(1) } }
@@ -2115,4 +2120,87 @@ test('业绩切换团课私教无需重新查询，从年度进入单月保留�
   select('all')
   assert.equal(page.data.performance.days[0].taught, 3)
   assert.equal(calls, 2)
+})
+
+test('工作台只展示本月摘要，独立业绩复用该账号数据，下拉刷新强制查询', async () => {
+  let reads = 0
+  const cache = new Map()
+  const runtime = { isAuthenticated: true, isStaff: true, role: 'coach', currentStore: { id: 'store' }, userProfile: { id: 'coach' } }
+  const api = {
+    async getOwnCoachPerformance({ month }) { reads++; return { month, taught: 3, checkins: 12, incomeText: '80.00', days: [{ date: month + '-02' }] } },
+    async getWorkspaceViewData() { return { todayClasses: [], quickActions: [{ id: 'class' }] } },
+  }
+  function make(name) {
+    const { app, page } = harness('pages/workspace/' + name + 'index.js', api)
+    app.getRuntimeSnapshot = () => runtime
+    app.getRuntimeSnapshotAsync = async () => runtime
+    app.getViewCache = key => cache.get(key)
+    app.setViewCache = (key, value) => cache.set(key, value)
+    app.getWorkspacePageData = () => ({})
+    return page
+  }
+  const workspace = make('')
+  await workspace.onShow()
+  assert.equal(workspace.data.performance.days, undefined)
+  assert.equal(workspace.data.performance.checkins, 12)
+  assert.deepEqual(Array.from(workspace.data.pageData.quickActions, item => item.id), ['schedule', 'distribute', 'manual'])
+  const detail = make('performance/')
+  await detail.onShow()
+  assert.equal(detail.data.performance.days.length, 1)
+  assert.equal(reads, 1)
+  await detail.syncPageData()
+  assert.equal(reads, 2)
+})
+
+test('课程表允许跨门店查看本人待上课程，切回会员重置员工筛选', async () => {
+  const requests = []
+  const { page, app } = harness('pages/booking/index.js', {
+    async getCoachBookingsViewData(payload) { requests.push({ ...payload }); return { classes: [] } },
+    async getBookingViewData() { return { schedules: [] } },
+  })
+  let runtime = { isAuthenticated: true, role: 'coach', isStaff: true, currentStore: { id: 'a' }, userProfile: { id: 'u' } }
+  app.getRuntimeSnapshot = () => runtime
+  app.getRuntimeSnapshotAsync = async () => runtime
+  app.getViewCache = () => null
+  app.setViewCache = () => {}
+  app.getBookingPageData = () => ({})
+  page.onLoad({})
+  await page.syncPageData()
+  assert.equal(requests[0].type, 'all')
+  await page.onStaffDate({ detail: { value: '2099-12-01' } })
+  assert.equal(requests[1].dateKey, '2099-12-01')
+  await page.onStaffScope({ currentTarget: { dataset: { scope: 'upcoming' } } })
+  assert.deepEqual(requests[2], { type: 'all', upcoming: true })
+  runtime = { ...runtime, isStaff: false, role: 'client' }
+  await page.syncPageData()
+  assert.equal(page.data.staffUpcoming, false)
+  assert.equal(page.data.filters.type, 'group')
+  assert.notEqual(page.data.filters.dateKey, '2099-12-01')
+})
+
+test('教练表单支持百项列表和长介绍，切换分区保留草稿，超长单项阻止提交', async () => {
+  let payload
+  const f = coachEditor({ updateCoachProfile: async value => {
+    payload = value
+    return { coach: { ...f.page.data.coach, ...value, version: 1 } }
+  } })
+  const input = (field, value) => f.page.onInput({ currentTarget: { dataset: { field } }, detail: { value } })
+  input('title', '拳'.repeat(600))
+  input('levelLabel', '级'.repeat(600))
+  input('specialties', '拳'.repeat(401))
+  await f.page.onSave()
+  assert.equal(payload, undefined)
+  input('specialties', Array.from({ length: 100 }, (_, i) => '拳' + i).join('\n'))
+  f.page.onEditSection({ currentTarget: { dataset: { section: 'intro' } } })
+  input('bio', '我'.repeat(20000))
+  input('honors', '奖'.repeat(2001))
+  await f.page.onSave()
+  assert.equal(payload, undefined)
+  input('honors', Array.from({ length: 100 }, (_, i) => '奖' + i).join('\n'))
+  await f.page.onSave()
+  assert.equal(payload.title.length, 600)
+  assert.equal(payload.levelLabel.length, 600)
+  assert.equal(payload.bio.length, 20000)
+  assert.equal(payload.specialties.length, 100)
+  assert.equal(payload.honors.length, 100)
 })

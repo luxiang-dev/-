@@ -40,11 +40,7 @@
 <view class="card">
 <view class="section-title">{{i18n.f('管理门店', [], language)}}</view>
 <view class="admin-tools-grid">
-<view class="admin-tool-card primary" bindtap="onOpenOperations" hover-class="tap-feedback">
-<view class="admin-card-title">{{i18n.f('训练运营', [], language)}}</view>
-<view class="admin-card-desc">{{i18n.f('派发权益、排课与到场核销', [], language)}}</view>
-</view>
-<view class="admin-tool-card" bindtap="onOpenLogs" hover-class="tap-feedback">
+<view class="admin-tool-card primary" bindtap="onOpenLogs" hover-class="tap-feedback">
 <view class="admin-card-head">
 <view class="admin-card-title">{{i18n.f('权益派发记录', [], language)}}</view>
 <text class="admin-card-count">{{(pageData.auditLogs ? pageData.auditLogs.length : 0) + (pageData.manualWriteOffLogs ? pageData.manualWriteOffLogs.length : 0)}}</text>

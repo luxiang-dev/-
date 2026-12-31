@@ -25,7 +25,6 @@
 .training-card-footer text:last-child{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:44rpx;height:44rpx;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:24rpx}
 .home-member-links{display:flex;margin-top:20rpx;border:1rpx solid rgba(32,37,31,.075);border-radius:22rpx;background:#fff;box-shadow:0 8rpx 22rpx rgba(32,37,31,.045);overflow:hidden}
 .home-member-links > view{flex:1;min-width:0;position:relative;padding:24rpx 44rpx 24rpx 24rpx;overflow-wrap:anywhere}
-.home-member-links > view + view{border-left:1rpx solid #eeefe7}
 .member-link-title{display:block;font-size:27rpx;font-weight:700;color:#20251f}
 .member-link-desc{display:block;margin-top:8rpx;font-size:21rpx;color:#747a6e}
 .member-link-arrow{position:absolute;right:18rpx;top:50%;transform:translateY(-50%);font-size:32rpx;color:#9aa094}

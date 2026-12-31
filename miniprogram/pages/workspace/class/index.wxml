@@ -35,7 +35,7 @@
 <view class="schedule-title">{{item.userName}}</view>
 <view class="status-chip">{{i18n.t(item.status, language)}}</view>
 </view>
-<view class="card-desc">{{item.phone}}</view>
+<view wx:if="{{item.phone}}" class="inline-link" data-phone="{{item.phone}}" catchtap="onCallMember">{{item.phone}}</view>
 <view class="card-desc">{{i18n.t(item.sourceLabel, language)}}</view>
 <view wx:if="{{item.status === '待核销'}}" class="button-row" style="margin-top: 16rpx;">
 <button class="primary-button" size="mini" loading="{{submittingBookingId === item.bookingId}}" disabled="{{!pageData.classInfo.canCheckIn || submittingBookingId === item.bookingId}}" data-booking-id="{{item.bookingId}}" data-status="已核销" bindtap="onUpdateStatus">{{i18n.f('确认到场', [], language)}}</button>

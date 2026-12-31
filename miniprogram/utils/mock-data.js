@@ -338,12 +338,6 @@ const TODAY_CLASSES = [
   },
 ]
 
-const COACH_QUICK_ACTIONS = [
-  { id: 'distribute', title: '权益派发', desc: '线下收款后给学员加权益，并形成审计流水。' },
-  { id: 'class', title: '到场核销', desc: '进入单节名单，扫码或手动核销到场学员。' },
-  { id: 'schedule', title: '排期管理', desc: '管理近期排期并临时新增场次计划。' },
-]
-
 const AUDIT_OVERVIEW = {
   addedPrivateLessons: 60,
   addedGroupLessons: 100,
@@ -398,7 +392,6 @@ module.exports = {
   COACH_SCHEDULE_BOARD,
   INITIAL_ASSETS,
   TODAY_CLASSES,
-  COACH_QUICK_ACTIONS,
   AUDIT_OVERVIEW,
   AUDIT_LOGS,
   TRAINING_STATS,

@@ -1,39 +1,13 @@
+@import "./performance.wxss";
 .today-class-members{color:#27372d;font-weight:600}
 .coach-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .coach-stat-grid .stats-item{min-height:120rpx;text-align:center}
-.workspace-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16rpx;margin-top:20rpx}
-.workspace-action-card{min-height:176rpx;padding:24rpx 22rpx;border:1rpx solid #e6e7de;border-radius:20rpx;background:#fafaf6;transition:transform 140ms ease,background-color 140ms ease}
-.workspace-action-card.primary{border-color:#f0d3c8;background:linear-gradient(145deg,#fdf3ef 0%,#fff 100%);box-shadow:0 8rpx 20rpx rgba(199,69,45,.08)}
-.workspace-action-card:last-child:nth-child(odd){grid-column:1 / -1;min-height:124rpx}
-.workspace-action-top{font-size:26rpx;letter-spacing:1rpx;color:#27372d;font-weight:700;font-variant-numeric:tabular-nums}
-.workspace-action-card.primary .workspace-action-top{color:#c7452d}
-.workspace-action-title{margin-top:18rpx;font-size:30rpx;line-height:1.32;color:#20251f;font-weight:700}
-.workspace-action-desc{margin-top:10rpx;font-size:22rpx;line-height:1.55;color:#747a6e}
+.workspace-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12rpx;margin-top:20rpx}
+.workspace-action-card{display:flex;align-items:center;justify-content:center;padding:24rpx 8rpx;background:#f5f4ef;color:#27372d;border-radius:16rpx;text-align:center;font-size:26rpx;font-weight:600;overflow-wrap:anywhere}
+.workspace-action-card.primary{background:#27372d;color:#fff}
 .today-class-card{display:flex;align-items:center;gap:18rpx;margin-top:18rpx;padding:20rpx;border:1rpx solid #e7e8df;border-radius:20rpx;background:#fafaf6}
 .today-class-time{width:120rpx;flex-shrink:0;border-radius:16rpx;background:#fff;border:1rpx solid #e4e6dc;padding:16rpx 8rpx;text-align:center}
 .today-class-time-main{font-size:36rpx;line-height:1.05;color:#27372d;font-weight:700;font-variant-numeric:tabular-nums}
 .today-class-time-sub{margin-top:8rpx;font-size:20rpx;color:#7c8276;font-weight:600;font-variant-numeric:tabular-nums}
 .today-class-main{flex:1;min-width:0}
 .today-class-title{flex:1;padding-right:12rpx;font-size:29rpx;line-height:1.38;color:#20251f;font-weight:700}
-
-.performance{font-variant-numeric:tabular-nums}
-.performance-scope,.performance-labels{font-size:22rpx;color:#757a70}
-.performance-month{padding:16rpx 22rpx;border-radius:16rpx;background:#f5f4ef;font-size:26rpx;font-weight:600;color:#27372d}
-.performance-grid{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:12rpx;margin:26rpx 0;color:#62695f;font-size:23rpx;line-height:1.4;overflow-wrap:anywhere}
-.performance-number{font-weight:700;color:#20251f;font-size:39rpx;margin-bottom:6rpx}
-.performance-income{color:#b8422e}
-.performance-toggle{display:flex;justify-content:space-between;align-items:center;border-top:1rpx solid #e7e8df;padding:22rpx 0 0;font-size:26rpx;color:#27372d;font-weight:600}
-.performance-day{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.35fr;gap:8rpx;padding:18rpx 0;border-bottom:1rpx solid #efefe9;text-align:right;font-size:22rpx;overflow-wrap:anywhere}
-.performance-day text:first-child{text-align:left}
-
-.performance-tabs{display:flex;padding:6rpx;margin-top:22rpx;background:#f5f4ef;border-radius:18rpx}
-.performance-tab{flex:1;text-align:center;padding:16rpx 6rpx;font-size:25rpx;font-weight:600;color:#64695f;border-radius:14rpx}
-.performance-tab.chosen{background:#27372d;color:white}
-.performance-total{margin-top:24rpx;color:#62695f;font-size:24rpx}
-.month-row{align-items:center;min-height:84rpx;font-size:24rpx}
-.month-row text:first-child{font-weight:600;color:#b8422e}
-
-.performance-type{align-items:center;font-size:24rpx;padding:22rpx 0}
-.performance-type.chosen{background:#eff4ed;color:#244a32;font-weight:700;border-radius:12rpx}
-.performance-type text:first-child{padding-left:8rpx}
-.performance-type text:last-child{padding-right:8rpx}

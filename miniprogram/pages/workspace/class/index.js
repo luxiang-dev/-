@@ -15,6 +15,10 @@ pageData: {},
 classId: '',
 submittingBookingId: '',
 },
+onCallMember(event) {
+const phone = event.currentTarget.dataset.phone
+if (phone && wx.makePhoneCall) wx.makePhoneCall({ phoneNumber: String(phone) })
+},
 onLoad(options) {
 this.setData({
 classId: options.classId || '',

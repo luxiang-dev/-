@@ -3,7 +3,7 @@ const { getUserMessage } = require('../../utils/user-feedback')
 const withPageState = require('../../utils/page-state')
 const withPublicShare = require('../../utils/public-share')
 const businessApi = require('../../utils/business-api')
-const { confirmAction, showFeedback, navigateTo } = require('../../utils/interaction')
+const { confirmAction, showFeedback, navigateTo, openClassRoster } = require('../../utils/interaction')
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 function pad2(value) {
 return String(value).padStart(2, '0')
@@ -104,7 +104,7 @@ safeFilters.dateKey || DEFAULT_DATE_KEY,
 }
 Page(withPageState(withPublicShare({
 data: {
-runtime: {},
+runtime: {}, staffUpcoming: false,
 pageData: {},
 filters: {
 type: 'group',
@@ -118,6 +118,7 @@ bookingId: '',
 privateStart: '10:00', privateEnd: '11:00', privatePending: null, privateSubmitting: false,
 },
 onLoad(options) {
+this._explicitType = options.type === 'private' || options.type === 'group'
 const type = options.type === 'private' ? 'private' : 'group'
 const dates = buildNextSevenDays()
 this._sharedStoreId = typeof options.storeId === 'string' ? options.storeId : ''
@@ -158,7 +159,10 @@ return Boolean(cachedPageData)
 async syncPageData({ reuse = false } = {}) {
 const app = getApp()
 const initialRuntime = app.getRuntimeSnapshot()
-if (!initialRuntime.isStaff) this.hydratePageData(initialRuntime)
+if (!initialRuntime.isStaff) {
+this.resetStaffFilters()
+this.hydratePageData(initialRuntime)
+}
 this.restorePrivatePending(initialRuntime)
 const requestId = (this._syncRequestId || 0) + 1
 this._syncRequestId = requestId
@@ -169,7 +173,10 @@ if (runtime.isStaff) {
   await this.loadStaffBookings(runtime, requestId)
   return
 }
-if (this.data.runtime.isStaff) this.hydratePageData(runtime)
+if (this.data.runtime.isStaff) {
+this.resetStaffFilters()
+this.hydratePageData(runtime)
+}
 const storeId = this._sharedStoreId || runtime.currentStore.id
 const loadBooking = (id) => businessApi.getBookingViewData({
 userId: app.globalData.userProfile.id,
@@ -210,19 +217,40 @@ const runtime = app.getRuntimeSnapshot()
 if (!runtime.isStaff) this.hydratePageData(runtime)
 }
 },
+resetStaffFilters() {
+if (this.data.staffUpcoming || this.data.filters.type === 'all' || this.data.runtime.isStaff) {
+const dates = buildNextSevenDays()
+const { type, dateKey } = this.data.filters
+this.setData({ staffUpcoming: false, filters: { type: type === 'private' ? type : 'group', coachId: 'all', dateKey: dates.some(day => day.key === dateKey) ? dateKey : dates[0].key } })
+}
+},
+onStaffScope(event) {
+if (!this.data.runtime.isStaff) return
+const staffUpcoming = event.currentTarget.dataset.scope === 'upcoming'
+if (staffUpcoming === this.data.staffUpcoming) return
+this.setData({ staffUpcoming })
+return this.syncPageData()
+},
+onStaffDate(event) {
+if (!this.data.runtime.isStaff) return
+this.setData({ staffUpcoming: false, filters: { ...this.data.filters, dateKey: event.detail.value } })
+return this.syncPageData()
+},
 async loadStaffBookings(runtime, requestId) {
+  if (!this.data.runtime.isStaff && !this._explicitType) this.setData({ filters: { ...this.data.filters, type: 'all' } })
+  const upcoming = this.data.staffUpcoming
   const { filters } = this.data
   const { type, dateKey } = filters
   this._loadedBookingKey = null
   const storeId = this._sharedStoreId || runtime.currentStore.id
-  const key = runtime.role + ':' + buildBookingCacheKey({ ...runtime, currentStore: { id: storeId } }, filters)
+  const key = runtime.role + ':' + (upcoming ? 'upcoming:' : '') + buildBookingCacheKey({ ...runtime, currentStore: { id: storeId } }, filters)
   if (this._staffKey !== key || !this.data.runtime.isStaff) {
     this._staffKey = null
     this.setData({ runtime, bookingReady: false, pageData: { filters, dates: buildNextSevenDays(), schedules: [] } })
   }
-  const result = await businessApi.getCoachBookingsViewData({ type, dateKey, storeId })
+  const result = await businessApi.getCoachBookingsViewData(upcoming ? { type, upcoming: true } : { type, dateKey, storeId })
   if (this._syncRequestId !== requestId) return
-  const schedules = result.classes.map((item) => ({
+  const schedules = result.classes.filter(item => !upcoming || (item.isUpcoming && (type === 'all' || item.type === type))).map((item) => ({
     ...item,
     venue: item.storeName,
     progressText: item.bookedCount + ' / ' + item.capacity,
@@ -238,10 +266,11 @@ onEditClass(event) {
 },
 onOpenRoster(event) {
   const id = event.currentTarget.dataset.scheduleId
-  if (this.data.runtime.isStaff && id) navigateTo({ url: '/pages/workspace/class/index?classId=' + encodeURIComponent(id) })
+  if (this.data.runtime.isStaff) openClassRoster(id)
 },
 onTypeChange(event) {
 const type = event.currentTarget.dataset.type
+if (type === 'all' && !this.data.runtime.isStaff) return
 const filters = this.data.filters
 if (type === filters.type || this.data.privateSubmitting) return
 if (filters.type === 'private') this._privateCoachId = filters.coachId

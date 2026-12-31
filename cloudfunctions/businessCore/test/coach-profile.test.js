@@ -45,7 +45,14 @@ test('文件须为本账号当前环境的图片，拒绝外链、其他用户�
 })
 test('保存失败不覆盖旧资料，限制长度和照片数量，允许清空荣誉与相册', async () => {
   const f = await fixture(); await f.call('updateCoachProfile', f.form)
-  const malformed = [ { title: '长'.repeat(61) }, { levelLabel: '长'.repeat(61) }, { bio: '长'.repeat(2001) }, { honors: ['长'.repeat(201)] }, { specialties: ['长'.repeat(41)] }, { photos: Array.from({ length: 7 }, (_, i) => f.file('p' + i)) } ]
+  const malformed = [
+    { title: '长'.repeat(601) }, { levelLabel: '长'.repeat(601) }, { bio: '长'.repeat(20001) },
+    { honors: ['长'.repeat(2001)] }, { specialties: ['长'.repeat(401)] },
+    { honors: Array(101).fill('荣誉') }, { specialties: Array(101).fill('擅长') },
+    { specialties: Array.from({ length: 100 }, (_, i) => String(i).padEnd(50, '拳')) },
+    { honors: Array.from({ length: 100 }, (_, i) => String(i).padEnd(210, '奖')) },
+    { photos: Array.from({ length: 7 }, (_, i) => f.file('p' + i)) },
+  ]
   for (const item of malformed) assert.equal((await f.call('updateCoachProfile', { ...f.form, version: 1, ...item })).success, false)
   assert.equal(f.user.bio, f.form.bio)
   assert.equal((await f.call('updateCoachProfile', { ...f.form, version: 1, photos: [], honors: [], specialties: [] })).success, true)
@@ -85,4 +92,23 @@ test('内部读取故障只返回可理解的资料失败提示', async () => {
   f.state.db.collection = name => { const query = collection(name); return name === 'app_user' ? { ...query, doc: () => ({ get: async () => { throw new Error('database SDK secret stack') } }) } : query }
   const result = await f.call('getCoachProfile', { coachId: f.id })
   assert.equal(result.success, false); assert.doesNotMatch(result.message, /database|SDK|stack/)
+})
+
+test('教练资料支持十倍上限，按换行计总长度，保存后可完整读取', async () => {
+  const f = await fixture()
+  function fullList(max, total) {
+    const entries = Array.from({ length: 100 }, (_, i) => String(i))
+    entries[0] = '拳'.repeat(max)
+    for (let i = 1; entries.join('\n').length < total; i++) {
+      const space = total - entries.join('\n').length
+      entries[i] = entries[i].padEnd(Math.min(max, entries[i].length + space), '奖')
+    }
+    return entries
+  }
+  const form = { ...f.form, title: '头'.repeat(600), levelLabel: '级'.repeat(600), bio: '拳'.repeat(20000),
+    specialties: fullList(400, 5000), honors: fullList(2000, 21000) }
+  const saved = await f.call('updateCoachProfile', form)
+  assert.equal(saved.success, true, saved.message)
+  const result = await f.call('getOwnCoachProfile', {})
+  for (const key of ['title', 'levelLabel', 'bio', 'specialties', 'honors']) assert.deepEqual(result.data.coach[key], form[key])
 })

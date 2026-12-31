@@ -39,22 +39,8 @@ module.exports = {
 "沙袋区 / 实战靶区 / 专属区域"
 ],
 "COACH_QUICK_ACTIONS": [
-{ "id": "bookings", "title": "课程表", "desc": "查看全部待上团课、私教预约与学员名单。" },
-{ "id": "manual", "title": "人工核销", "desc": "登记线下预约学员的训练并扣减课时。" },
-{
-"id": "distribute",
-"title": "权益派发",
-"desc": "线下收款后给学员加权益，并形成审计流水。"
-},
-{
-"id": "class",
-"title": "到场核销",
-"desc": "确认学员到场与缺席。"
-},
-{
-"id": "schedule",
-"title": "排期管理",
-"desc": "管理近期排期并临时新增场次计划。"
-}
+{ "id": "schedule", "title": "排期管理" },
+{ "id": "distribute", "title": "权益派发" },
+{ "id": "manual", "title": "人工核销" }
 ]
 }
